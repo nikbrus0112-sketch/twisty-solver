@@ -126,7 +126,11 @@ const solvePanel = createSolvePanel({
   setLive: () => {},
 });
 animator.speed = solvePanel.speed;
-panel.addSection('Solve', solvePanel.el);
+const solveAside = document.createElement('aside');
+solveAside.className = 'panel panel-right';
+solveAside.append(Object.assign(document.createElement('h2'), { textContent: 'Solve' }), solvePanel.el);
+root.appendChild(solveAside);
+viewport.append(panel.hud, solvePanel.bar);
 
 function cancelSolve() {
   solveJob?.cancel();
@@ -158,7 +162,7 @@ async function startSolve(mode: SolveMode) {
   const start = app.state.slice() as State;
   solvePanel.setBusy(true, mode === 'human' ? 'Working out a human-style solution…' : 'Searching for a short solution…');
   const job = solver.solve(app.spec, start, mode, (f, note) =>
-    solvePanel.setBusy(true, `${note ?? 'Searching'}… ${Math.round(f * 100)}%`),
+    solvePanel.setBusy(true, `${note ?? 'Searching'}… ${Math.round(f * 100)}%`, f),
   );
   solveJob = job;
   try {

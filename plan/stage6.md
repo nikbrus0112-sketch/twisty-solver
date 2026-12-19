@@ -102,6 +102,33 @@ Speedups: one mesh per piece (outer body + stickers with vertex colors) instead 
 **Notes:**
 Big-cube human solves list their 3×3 stages as Cross → Middle edges → Last-layer edges → First-layer corners → Last-layer corners; the order reads oddly (solver-side, passed to the coordinator).
 
+## Phase 6.4: UI rework
+
+**Status:** [~]
+
+**Goal:** The app looks finished and the solve controls are in reach: Nik asked to "improve the ui" (2026-12-19).
+
+**Deliverables:**
+- Three-column layout: puzzle setup (left), 3D view with status/Scramble/Reset overlay and a playback bar (scrubber + transport), solve panel (right)
+- Fewest moves is the default mode; solver note shown as an info box; stats tiles; Copy moves
+- Keyboard: Space play/pause, ←/→ step, Home/End jump
+- Any-size cube input (2..MAX_CUBE_SIZE); big cubes show face buttons plus a layer number instead of one button per grip
+- Move list windows to 600 moves around the position for solutions over 3000 moves (100³ solves run to ~500k)
+- Megaminx palette without look-alike pairs
+
+**Test case (Claude-driven):**
+- **Action:** `npm run build && node scripts/smoke.mjs`; headless keyboard/scrubber check; hands-on on Nik's Mac via Remote Control.
+- **Pass signal:** smoke all ok; keys and scrubber move playback with mesh/state match; looks right on the Mac.
+
+**Completion criteria:**
+- [x] Smoke 2.1/2.2/2.3/5 pass with the new layout (same element ids)
+- [x] Space/End/Home/→ and scrubber drive playback, meshMatchesState true
+- [x] 20,000-move fake result: window slides with position, page stays responsive
+- [ ] Checked on Nik's Mac
+
+**Evidence:**
+2026-12-19 — smoke 2.1, 2.2, 2.3, 5, 6.2: all checks passed; vitest 162/162. Headless: Space paused at 0, End → 20/20 solved, Home + →→ → 2, scrub to 10 → 10 with mesh match.
+
 
 ## Stage validation evidence
 2026-12-18 — Fresh clone on Nik's Mac ran first try from the README (Phase 6.3); CI green on push; `npm test` 162 passed.

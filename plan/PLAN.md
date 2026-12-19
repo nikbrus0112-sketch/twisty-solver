@@ -55,6 +55,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 6.1 | [x] | README + CI green |
 | 6.2 | [x] | 10×10 16.7 ms/frame, progress shown |
 | 6.3 | [x] | fresh clone on Nik's Mac ran first try |
+| 6.4 | [~] | UI rework: smoke all ok; Mac check pending, see stage6.md |
 
 **Current phase:** none, all stages done
 **Waiting on human:** none

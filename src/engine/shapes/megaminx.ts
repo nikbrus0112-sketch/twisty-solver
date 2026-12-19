@@ -53,8 +53,9 @@ export function makeMegaminx(): PuzzleDef {
 
   const names = nameFaces(normals);
   const palette = [
-    '#ffffff', '#16a34a', '#dc2626', '#7c3aed', '#facc15', '#2563eb',
-    '#fef08a', '#f472b6', '#86efac', '#f97316', '#7dd3fc', '#9ca3af',
+    // 12 colours picked to stay apart on screen (no pale twins of yellow/green/blue).
+    '#ffffff', '#16a34a', '#dc2626', '#7c3aed', '#facc15', '#1d4ed8',
+    '#9ca3af', '#f472b6', '#a3e635', '#f97316', '#22d3ee', '#92400e',
   ];
   const order = ['U', 'F', 'R', 'L', 'BR', 'BL', 'D', 'DR', 'DL', 'B', 'DBR', 'DBL'];
   const faces: FaceDef[] = [];
