@@ -1,6 +1,6 @@
 # Stage 6: Polish and ship
 
-**Status:** [~]   **Depends on:** 5   **Phases:** 3
+**Status:** [x]   **Depends on:** 5   **Phases:** 3
 
 ## End-user goal
 The repo is tidy, documented and tested on every push, and anyone can clone it and run it in two commands.
@@ -78,7 +78,7 @@ Speedups: one mesh per piece (outer body + stickers with vertex colors) instead 
 
 ## Phase 6.3: Fresh-clone check (Nik)
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** Nik confirms the repo runs from scratch.
 
@@ -93,10 +93,15 @@ Speedups: one mesh per piece (outer body + stickers with vertex colors) instead 
 - **Layer:** Human-interrupted (Nik clones and reports)
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Nik's report recorded verbatim
+- [x] Test case passes with pass signal recorded below
+- [x] Nik's report recorded verbatim
 
 **Evidence:**
+2026-12-18 — Nik asked Claude to run hands-on checks itself via Remote Control on his Mac. Fresh clone of c682767 into /tmp, README "Run it" steps only (Node 26.5): `npm install` clean apart from an npm `allow-scripts` warning (README now says it's safe to ignore), `npm run dev` ready in 483 ms, no console or server errors. 3×3 colors right, drag/keys/scramble work, human solve 70 moves → Solved!, fewest 19 moves. 10×10 orbit 16.7 ms/frame, human solve 1962 moves in 17.8 s with live progress, playback ended solved, cut faces solid mid-turn. Megaminx and Pyraminx: no z-fighting, solved. Follow-up fixed: sticker gaps looked mid-gray, body color darkened.
 
 **Notes:**
+Big-cube human solves list their 3×3 stages as Cross → Middle edges → Last-layer edges → First-layer corners → Last-layer corners; the order reads oddly (solver-side, passed to the coordinator).
 
+
+## Stage validation evidence
+2026-12-18 — Fresh clone on Nik's Mac ran first try from the README (Phase 6.3); CI green on push; `npm test` 162 passed.

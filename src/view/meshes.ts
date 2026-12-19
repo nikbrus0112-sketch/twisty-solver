@@ -28,7 +28,7 @@ export interface PuzzleObject {
   dispose(): void;
 }
 
-const BODY_COLOR = 0x15161a;
+const BODY_COLOR = 0x08090b;
 
 /** Fan-triangulate convex polygons into one geometry. */
 function polygonsGeometry(polys: Vec3[][]): THREE.BufferGeometry {
@@ -82,7 +82,7 @@ export function buildPuzzleObject(puzzle: Puzzle): PuzzleObject {
     polygonOffsetUnits: 1,
   });
   // Outer body + stickers in one mesh, colored per vertex. Faces are wound outward, so back faces cull.
-  const pieceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05 });
+  const pieceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
 
   const palette = puzzle.def.palette.map((c) => new THREE.Color(c));
   const bodyColor = new THREE.Color(BODY_COLOR);

@@ -26,7 +26,9 @@ npm install
 npm run dev
 ```
 
-Open the address it prints (usually http://localhost:5173). More on the controls is in [docs/RUNNING.md](docs/RUNNING.md).
+Open the address it prints (usually http://localhost:5173).
+
+Newer npm versions may end the install with an `allow-scripts` warning about esbuild and fsevents. You can ignore it: the app runs without approving anything. More on the controls is in [docs/RUNNING.md](docs/RUNNING.md).
 
 ## Develop
 

@@ -54,9 +54,9 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 5.4 | [x] | checked on Nik's Mac via Remote Control; 4 issues fixed |
 | 6.1 | [x] | README + CI green |
 | 6.2 | [x] | 10×10 16.7 ms/frame, progress shown |
-| 6.3 | [~] | fresh-clone check on Nik's Mac |
+| 6.3 | [x] | fresh clone on Nik's Mac ran first try |
 
-**Current phase:** 6.1 (Stages 1–5 done)
+**Current phase:** none, all stages done
 **Waiting on human:** none
 
 ## Human checkpoints
