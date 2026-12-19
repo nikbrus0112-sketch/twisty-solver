@@ -1,6 +1,6 @@
 # Stage 2: 3D viewer you can turn and scramble
 
-**Status:** [ ]   **Depends on:** 1   **Phases:** 4
+**Status:** [~]   **Depends on:** 1   **Phases:** 4
 
 ## End-user goal
 Nik opens the app, picks any shape or types custom cuboid dimensions, sees it in 3D, orbits around it, turns faces with mouse or keyboard, and scrambles it.
@@ -21,7 +21,7 @@ All other phases in this stage are autonomous.
 
 ## Phase 2.1: App shell and renderer
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** A Vite page renders any engine puzzle with three.js: sticker polygons on dark piece bodies, orbit camera, resizes with the window.
 
@@ -38,19 +38,24 @@ All other phases in this stage are autonomous.
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Stage 1 tests still pass
-- [ ] Screenshot saved to `scripts/out/2.1.png` and inspected by Claude
+- [x] Test case passes with pass signal recorded below
+- [x] Stage 1 tests still pass
+- [x] Screenshot saved to `scripts/out/2.1.png` and inspected by Claude
 
 **Evidence:**
+- 2026-12-19: `npm run build` exit 0; `node scripts/smoke.mjs 2.1` → `screenshot non-blank (pixel std 43.9): ok`, `3x3 shows 54 stickers: ok`, `console errors: 0: ok`.
+- Engine + view unit tests: 98/98 pass (`npm test`), typecheck clean.
+- `scripts/out/2.1.png` inspected: solved 3×3 seen from the U-F-R corner, white/green/red faces, dark gaps between stickers.
 
 **Notes:**
+- `scripts/smoke.mjs` serves `dist/` with a tiny built-in HTTP server (module scripts don't load from file://). Chromium runs WebGL through SwiftShader.
+- Pieces never move between turns: a turn rotates the grip's piece groups, then snaps them back and recolors stickers from the new state. So sticker mesh `i` always shows position `i`.
 
 ---
 
 ## Phase 2.2: Shape picker and custom dimensions
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** A side panel lists every shape and has an A×B×C custom input that validates and rebuilds the puzzle.
 
@@ -66,19 +71,24 @@ All other phases in this stage are autonomous.
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Phase 2.1 smoke still passes
-- [ ] Bad input (e.g. 0×3×3) shows an inline error and keeps the old puzzle
+- [x] Test case passes with pass signal recorded below
+- [x] Phase 2.1 smoke still passes
+- [x] Bad input (e.g. 0×3×3) shows an inline error and keeps the old puzzle
 
 **Evidence:**
+- 2026-12-19: `node scripts/smoke.mjs 2.2` → all 15 catalog shapes report the right `data-stickers` (24, 54, 96, 150, 216, 294, Pyraminx 36, Skewb 30, Megaminx 132, cuboids 32/42/42/66/52/78) with non-blank screenshots; `custom 2x3x5: 62 stickers (want 62): ok`.
+- Bad input: `bad input 0x3x3 shows error ("Each dimension must be a whole number from 1 to 10 (got 0).") and keeps cuboid-2x3x5: ok`.
+- Screenshots `scripts/out/2.2-*.png` inspected (Pyraminx, Megaminx, 2×3×5 checked by eye).
 
 **Notes:**
+- The custom form has `noValidate` so the browser's min/max check doesn't swallow the engine's error text.
+- Pyraminx starts from its own view direction so two faces show.
 
 ---
 
 ## Phase 2.3: Turning and scrambling
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** Turns animate smoothly: keyboard notation (R, U', 2R…), drag on a face to turn, scramble button, reset button.
 
@@ -95,19 +105,24 @@ All other phases in this stage are autonomous.
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Phase 2.1–2.2 smoke still passes
-- [ ] Engine tests still pass
+- [x] Test case passes with pass signal recorded below
+- [x] Phase 2.1–2.2 smoke still passes
+- [x] Engine tests still pass
 
 **Evidence:**
+- 2026-12-19: `node scripts/smoke.mjs 2.3` → `sexy-move identity: ok`, `scramble: ok`, `mesh/state match: ok`, plus `keys R F 2D turn the puzzle: ok`, `reset solves: ok`, `drag on a sticker turns a layer: ok`, and every grip turns and undoes on Pyraminx, Skewb, Megaminx, cuboid 2×3×5 and 5×5.
+- Full smoke (2.1–2.3) `all checks passed`, console errors 0; `npm test` 98/98.
 
 **Notes:**
+- Keys: letter = outer face, Shift = counter-clockwise, digit first = inner layer. Every grip (Megaminx `BR`, Pyraminx tips) also has a button, and the text box takes any notation.
+- Drag: the grip whose motion at the touched point best lines up with the drag on screen wins; grips parallel to the touched face are skipped.
+- Scramble applies instantly (shows the scramble text); typed and clicked turns animate.
 
 ---
 
 ## Phase 2.4: Look-and-feel check (Nik)
 
-**Status:** [ ]
+**Status:** [~]
 
 **Goal:** Nik confirms the viewer is usable on his Mac.
 
@@ -127,6 +142,7 @@ All other phases in this stage are autonomous.
 - [ ] Any reported issues fixed or logged as new phases
 
 **Evidence:**
+
 
 **Notes:**
 

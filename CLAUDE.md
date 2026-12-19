@@ -24,6 +24,12 @@ TypeScript + Vite + three.js, tests with vitest. Node 22.
 ## Solver API (src/solver/types.ts)
 `Solver = (puzzle, state, opts?) => SolveResult` with `{mode, moves, stages: {label,start,end}[], optimal, ms}`. `getSolver(mode)` in `src/solver/index.ts`. Human solver lives in `src/solver/human/`, fewest-moves in `src/solver/fewest/`.
 
+## Viewer API (src/view, src/ui, Stage 2)
+- `window.__app` (set in `src/main.ts`): `puzzle`, `state` (settable; recolors), `setShape(spec)`, `queue(moves)`, `scramble()`, `reset()`, `isSolved()`, `busy`, `whenIdle()`, `setInputEnabled(on)`, `meshMatchesState()`, plus `animator`, `view`, `panel`.
+- `Animator` (`src/view/animator.ts`): `enqueue(moves)`, `speed` (multiplier, `Infinity` = instant), `clear()`, `finish()`, `whenIdle()`, `onCommit(move)`, `onIdle()`.
+- `panel.addSection(title, el)` adds a panel section (for Stage 5 solve controls).
+- Smoke test: `npm run build && node scripts/smoke.mjs [2.1 2.2 2.3]`.
+
 ## Working in parallel
 Several threads work on this repo at once, each on one stage. Commit straight to `main`, small commits, `git pull --rebase` before every push. Only edit files your stage owns (listed in its stage file / brief). Shared files (`package.json`, `CLAUDE.md`, `plan/PLAN.md`, `src/engine/*`) get minimal, additive edits; if the engine needs a change, keep it backward compatible and add a test.
 

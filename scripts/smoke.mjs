@@ -1,0 +1,198 @@
+// Headless smoke test for the viewer (plan/stage2.md, phases 2.1–2.3).
+// Usage: npm run build && node scripts/smoke.mjs [2.1|2.2|2.3 ...]   (default: all)
+// Serves dist/ on a local port, drives it with Playwright's Chromium, saves screenshots
+// to scripts/out/, and exits 1 on any failure.
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname, join, normalize, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const here = dirname(fileURLToPath(import.meta.url));
+const dist = join(here, '..', 'dist');
+const out = join(here, 'out');
+const phases = process.argv.slice(2).length ? process.argv.slice(2) : ['2.1', '2.2', '2.3'];
+
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const server = createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '') || 'index.html';
+  try {
+    const body = await readFile(join(dist, path));
+    res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' });
+    res.end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const url = `http://127.0.0.1:${server.address().port}/`;
+await mkdir(out, { recursive: true });
+
+let failures = 0;
+const check = (ok, msg) => {
+  console.log(`${msg}: ${ok ? 'ok' : 'FAIL'}`);
+  if (!ok) failures++;
+};
+
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1100, height: 750 } });
+const consoleErrors = [];
+page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
+page.on('pageerror', (e) => consoleErrors.push(String(e)));
+await page.goto(url);
+await page.waitForFunction(() => window.__app && window.__app.puzzle);
+
+/** Screenshot the 3D viewport; returns the pixel standard deviation (0 = blank). */
+async function shot(name) {
+  await page.waitForTimeout(150);
+  const buf = await page.locator('#viewport').screenshot({ path: join(out, `${name}.png`) });
+  return page.evaluate(async (b64) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const c = new OffscreenCanvas(img.width, img.height);
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, img.width, img.height).data;
+    let sum = 0, sq = 0, n = 0;
+    for (let i = 0; i < d.length; i += 16) {
+      const v = (d[i] + d[i + 1] + d[i + 2]) / 3;
+      sum += v; sq += v * v; n++;
+    }
+    const mean = sum / n;
+    return Math.sqrt(sq / n - mean * mean);
+  }, buf.toString('base64'));
+}
+
+function expectedStickers(spec) {
+  let m = /^cube-(\d+)$/.exec(spec);
+  if (m) return 6 * m[1] * m[1];
+  m = /^cuboid-(\d+)x(\d+)x(\d+)$/.exec(spec);
+  if (m) {
+    const [a, b, c] = m.slice(1).map(Number);
+    return 2 * (a * b + b * c + a * c);
+  }
+  return { pyraminx: 36, skewb: 30, megaminx: 132 }[spec];
+}
+
+if (phases.includes('2.1')) {
+  console.log('--- 2.1 renderer');
+  const sd = await shot('2.1');
+  check(sd > 8, `screenshot non-blank (pixel std ${sd.toFixed(1)})`);
+  check((await page.getAttribute('#viewport', 'data-stickers')) === '54', '3x3 shows 54 stickers');
+}
+
+if (phases.includes('2.2')) {
+  console.log('--- 2.2 shape picker');
+  const specs = await page.$$eval('button.chip', (bs) => bs.map((b) => b.dataset.spec));
+  for (const spec of specs) {
+    await page.click(`button.chip[data-spec="${spec}"]`);
+    const got = Number(await page.getAttribute('#viewport', 'data-stickers'));
+    const sd = await shot(`2.2-${spec}`);
+    check(got === expectedStickers(spec) && sd > 8, `${spec}: ${got} stickers (want ${expectedStickers(spec)}), std ${sd.toFixed(1)}`);
+  }
+  const custom = async (a, b, c) => {
+    await page.fill('#dim-a', String(a));
+    await page.fill('#dim-b', String(b));
+    await page.fill('#dim-c', String(c));
+    await page.click('#build-custom');
+  };
+  await custom(2, 3, 5);
+  const got = Number(await page.getAttribute('#viewport', 'data-stickers'));
+  const sd = await shot('2.2-custom-2x3x5');
+  check(got === 62 && sd > 8, `custom 2x3x5: ${got} stickers (want 62), std ${sd.toFixed(1)}`);
+  await custom(0, 3, 3);
+  const err = (await page.textContent('#shape-error')).trim();
+  const kept = await page.getAttribute('#viewport', 'data-spec');
+  check(err.length > 0 && kept === 'cuboid-2x3x5', `bad input 0x3x3 shows error ("${err}") and keeps ${kept}`);
+}
+
+if (phases.includes('2.3')) {
+  console.log('--- 2.3 turning and scrambling');
+  await page.click('button.chip[data-spec="cube-3"]');
+  await page.locator('#viewport canvas').click({ position: { x: 5, y: 5 } }); // focus page, empty corner
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('r');
+    await page.keyboard.press('u');
+    await page.keyboard.press('Shift+R');
+    await page.keyboard.press('Shift+U');
+  }
+  await page.evaluate(() => window.__app.whenIdle());
+  const s = await page.evaluate(() => ({ solved: window.__app.isSolved(), match: window.__app.meshMatchesState() }));
+  check(s.solved, 'sexy-move identity');
+  await page.keyboard.press('r');
+  await page.keyboard.press('f');
+  await page.keyboard.press('2');
+  await page.keyboard.press('d');
+  await page.evaluate(() => window.__app.whenIdle());
+  const mid = await page.evaluate(() => ({ solved: window.__app.isSolved(), match: window.__app.meshMatchesState() }));
+  check(!mid.solved && mid.match, 'keys R F 2D turn the puzzle (unsolved, meshes match)');
+  await shot('2.3-turned');
+  await page.click('#scramble');
+  const sc = await page.evaluate(() => ({ solved: window.__app.isSolved(), match: window.__app.meshMatchesState() }));
+  check(!sc.solved, 'scramble');
+  await shot('2.3-scrambled');
+  await page.click('#reset');
+  check(await page.evaluate(() => window.__app.isSolved()), 'reset solves');
+
+  // Drag a sticker: front face, center column, drag upward should turn an x-axis layer.
+  const before = await page.evaluate(() => Array.from(window.__app.state).join(','));
+  const pt = await page.evaluate(() => {
+    const { view, puzzle } = window.__app;
+    const s = puzzle.stickers.find((st) => st.normal[2] > 0.9 && Math.abs(st.center[0] - 1) < 0.1 && Math.abs(st.center[1]) < 0.1);
+    const v = new view.camera.position.constructor(...s.center).project(view.camera);
+    const r = view.canvas.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+  });
+  await page.mouse.move(pt.x, pt.y);
+  await page.mouse.down();
+  await page.mouse.move(pt.x, pt.y - 20, { steps: 4 });
+  await page.mouse.move(pt.x, pt.y - 60, { steps: 4 });
+  await page.mouse.up();
+  await page.evaluate(() => window.__app.whenIdle());
+  const drag = await page.evaluate(() => ({
+    state: Array.from(window.__app.state).join(','),
+    match: window.__app.meshMatchesState(),
+  }));
+  check(drag.state !== before && drag.match, 'drag on a sticker turns a layer');
+  await shot('2.3-dragged');
+
+  // Every family turns: queue each grip forward, then undo in reverse, ending solved.
+  for (const spec of ['pyraminx', 'skewb', 'megaminx', 'cuboid-2x3x5', 'cube-5']) {
+    await page.evaluate((s) => window.__app.setShape(s), spec);
+    const ok = await page.evaluate(async () => {
+      const a = window.__app;
+      a.animator.speed = 8;
+      // All but the last grip (all of them together can be a whole-puzzle rotation).
+      const g = a.puzzle.grips.slice(0, -1);
+      a.queue(g.map((x) => ({ grip: x.index, amount: 1 })));
+      await a.whenIdle();
+      const turned = a.state.some((v, i) => v !== i) && a.meshMatchesState();
+      a.queue(g.map((x) => ({ grip: x.index, amount: x.order - 1 })).reverse());
+      await a.whenIdle();
+      a.animator.speed = 1;
+      return turned && a.isSolved() && a.meshMatchesState();
+    });
+    check(ok, `${spec}: every grip turns and undoes`);
+  }
+
+  // Mid-turn frame: pieces rotate as solid blocks.
+  await page.click('button.chip[data-spec="megaminx"]');
+  await page.evaluate(() => {
+    const a = window.__app;
+    a.animator.speed = 0.25;
+    a.queue([{ grip: a.puzzle.gripByName.get('F'), amount: 1 }]);
+  });
+  await page.waitForTimeout(450);
+  await shot('2.3-midturn');
+  await page.evaluate(() => window.__app.animator.finish());
+  await page.evaluate(() => (window.__app.animator.speed = 1));
+  check(s.match && mid.match && sc.match && drag.match, 'mesh/state match');
+}
+
+check(consoleErrors.length === 0, `console errors: ${consoleErrors.length}${consoleErrors.length ? ' ' + consoleErrors.join(' | ') : ''}`);
+await browser.close();
+server.close();
+console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
+process.exit(failures ? 1 : 0);

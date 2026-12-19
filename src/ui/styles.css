@@ -1,0 +1,59 @@
+/* Owned by Stage 2 (plan/stage2.md). */
+:root {
+  --bg: #1d2026;
+  --panel: #262a32;
+  --line: #363b45;
+  --text: #e8eaee;
+  --muted: #9aa1ad;
+  --accent: #4c8dff;
+  --ok: #3fbf7f;
+  --err: #ff6b6b;
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+#app { display: flex; height: 100vh; overflow: hidden; }
+.viewport { flex: 1; position: relative; min-width: 0; touch-action: none; }
+.viewport canvas { display: block; outline: none; }
+.panel {
+  width: 300px; flex: none; overflow-y: auto; background: var(--panel);
+  border-right: 1px solid var(--line); padding: 16px 16px 32px;
+}
+.panel h1 { font-size: 18px; margin: 0 0 12px; letter-spacing: 0.01em; }
+.panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 20px 0 8px; }
+.group-label { font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
+.chips, .grips { display: flex; flex-wrap: wrap; gap: 6px; }
+button {
+  font: inherit; color: var(--text); background: #323844; border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 10px; cursor: pointer;
+}
+button:hover { background: #3b4250; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { background: #3a7bf0; }
+.chip.active { background: #e8eaee; color: #1d2026; border-color: #e8eaee; }
+.grip { min-width: 40px; padding: 5px 6px; font-variant-numeric: tabular-nums; }
+.custom-row, .row { display: flex; align-items: center; gap: 6px; }
+.row { margin-bottom: 8px; }
+.row > input { flex: 1; min-width: 0; }
+.custom-row span { color: var(--muted); }
+input {
+  font: inherit; color: var(--text); background: #1d2026; border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 8px;
+}
+input.dim { width: 52px; text-align: center; }
+.error { color: var(--err); font-size: 13px; min-height: 1em; margin-top: 6px; }
+.status { font-weight: 600; margin: 4px 0 8px; color: var(--muted); }
+.status.solved { color: var(--ok); }
+.scramble-text { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); word-break: break-word; margin-bottom: 8px; }
+.help { margin-top: 14px; color: var(--muted); font-size: 13px; }
+.help summary { cursor: pointer; }
+.help ul { padding-left: 18px; margin: 8px 0 0; }
+.help li { margin-bottom: 4px; }
+kbd { background: #323844; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+@media (max-width: 700px) {
+  #app { flex-direction: column-reverse; }
+  .panel { width: 100%; height: 45vh; border-right: none; border-top: 1px solid var(--line); }
+}
