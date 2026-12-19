@@ -29,3 +29,11 @@ Cuboid faces that are not square only turn 180°, like the real puzzles.
 npm test                                  # unit tests
 npm run build && node scripts/smoke.mjs   # headless browser smoke test, screenshots in scripts/out/
 ```
+
+## Solving
+
+- Pick **Human method** (stage by stage, each stage labeled) or **Fewest moves** in the Solve section, then press **Solve**. Press it again (it says Cancel) to stop a long solve.
+- **Show the solve in real time** plays the solution on the puzzle. Untick it to jump straight to solved; you can still step through the moves.
+- **Speed** runs from 0.25× to 40×, plus Instant.
+- The transport buttons go to the start, step back, play/pause, step forward and jump to the end. Click any move in the list to jump there.
+- Turning the puzzle yourself, scrambling or switching shapes drops the current solution.
