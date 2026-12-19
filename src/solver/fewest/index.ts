@@ -5,12 +5,15 @@ import { Aborted } from './coord';
 import { solveKociemba } from './kociemba';
 import { puzzleRotations, rotateState } from './model';
 import { solveOptimal } from './small';
+import { solveNxN } from './nxn';
+import { solveHugeCube } from '../huge/solve';
 import { applyMove, type Move, type Puzzle, type State } from '../../engine';
 
 /**
  * Fewest-moves solver. Owned by Stage 4 (plan/stage4.md).
  * - 2×2×2, Pyraminx, Skewb: provably optimal.
  * - 3×3×3: Kociemba two-phase (near-optimal).
+ * - 4×4×4 to 6×6×6: fast greedy reduction (nxn.ts); 7×7×7 and up: commutator reduction (../huge).
  * - Everything else: best effort, never longer than the human method.
  */
 export const solveFewest: Solver = (puzzle, state, opts = {}) => {
@@ -32,6 +35,23 @@ export const solveFewest: Solver = (puzzle, state, opts = {}) => {
   if (puzzle.def.id === 'cube-3') {
     const moves = solveKociemba(puzzle, state, { check });
     return done(moves, [{ label: 'Two-phase solve', start: 0, end: moves.length }], false);
+  }
+
+  const n = puzzle.def.family === 'cube' ? puzzle.def.dims![0] : 0;
+  if (n >= 4 && n <= 6) {
+    // Fast reduction on its own sticker grid (nxn.ts).
+    try {
+      const r = solveNxN(puzzle, state, opts);
+      return done(r.moves, r.stages, false);
+    } catch (e) {
+      if (e instanceof Aborted) throw e;
+      // Fall back to the slower path below.
+    }
+  }
+  if (n >= 7) {
+    // Pure-commutator reduction (src/solver/huge): far faster here, and shorter than the old path.
+    const r = solveHugeCube(puzzle, state, opts);
+    return done(r.moves, r.stages, false);
   }
 
   const human = puzzle.def.family === 'cuboid' ? bestVariant(puzzle, state, opts, check) : solveHuman(puzzle, state, opts);

@@ -497,7 +497,7 @@ class Search {
   }
 
   phase2(d1: number) {
-    const limit = Math.min(this.bestLen - 1 - d1, 18);
+    const limit = Math.min(this.bestLen - 1 - d1, 12);
     if (limit < 0) return;
     const t = this.t;
     let c = this.start;
@@ -524,6 +524,11 @@ class Search {
 
   p2(cp: number, ep: number, sp: number, depth: number, togo: number, prevFace: number): boolean {
     if (togo === 0) return cp === 0 && ep === 0 && sp === 0;
+    if ((++this.nodes & 0xfff) === 0) {
+      this.check?.();
+      if (this.best && performance.now() - this.t0 > this.budget) this.stop = true;
+    }
+    if (this.stop) return false;
     const t = this.t;
     for (let k = 0; k < N2; k++) {
       const m = P2_MOVES[k];

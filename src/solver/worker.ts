@@ -4,6 +4,7 @@
  */
 import { makeShape } from '../engine';
 import { getSolver } from './index';
+import { warmTwoPhase } from './fewest/twophase';
 import type { SolveMode, SolveResult } from './types';
 
 export type WorkerRequest =
@@ -37,4 +38,6 @@ declare const WorkerGlobalScope: { new (): unknown } | undefined;
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof (WorkerGlobalScope as never)) {
   const scope = self as unknown as DedicatedWorkerGlobalScope;
   scope.onmessage = (ev: MessageEvent<WorkerRequest>) => handleMessage(ev.data, (r) => scope.postMessage(r));
+  // Build the 3×3 two-phase tables (~0.4 s, used by every cube from 3×3 up) while the user is still scrambling.
+  setTimeout(() => warmTwoPhase(), 0);
 }
