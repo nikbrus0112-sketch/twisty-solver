@@ -39,7 +39,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 2.1 | [x] | smoke 2.1 ok, 0 console errors, see stage2.md |
 | 2.2 | [x] | all 15 shapes + custom 2×3×5 + bad input ok |
 | 2.3 | [x] | sexy-move identity, scramble, mesh/state match ok |
-| 2.4 | [~] | waiting on Nik to run `npm run dev` |
+| 2.4 | [x] | run on Nik's Mac via Remote Control at his request; 4 issues fixed, see stage2.md |
 | 3.1 | [ ] | |
 | 3.2 | [ ] | |
 | 3.3 | [ ] | |
@@ -56,8 +56,8 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 6.2 | [ ] | |
 | 6.3 | [ ] | |
 
-**Current phase:** 2.4, 3.1, 4.1 (parallel threads)
-**Waiting on human:** 2.4 (Nik tries the viewer)
+**Current phase:** 3.1, 4.1 (parallel threads)
+**Waiting on human:** none
 
 ## Human checkpoints
 - Phase 2.4: Nik runs `npm run dev`, tries each shape + a custom size, turns and scrambles → reports anything that looks or feels wrong

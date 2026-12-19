@@ -1,6 +1,6 @@
 # Stage 2: 3D viewer you can turn and scramble
 
-**Status:** [~]   **Depends on:** 1   **Phases:** 4
+**Status:** [x]   **Depends on:** 1   **Phases:** 4
 
 ## End-user goal
 Nik opens the app, picks any shape or types custom cuboid dimensions, sees it in 3D, orbits around it, turns faces with mouse or keyboard, and scrambles it.
@@ -122,7 +122,7 @@ All other phases in this stage are autonomous.
 
 ## Phase 2.4: Look-and-feel check (Nik)
 
-**Status:** [~]
+**Status:** [x]
 
 **Goal:** Nik confirms the viewer is usable on his Mac.
 
@@ -137,11 +137,15 @@ All other phases in this stage are autonomous.
 - **Layer:** Human-interrupted (Nik tries it and reports)
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Nik's report recorded verbatim in Evidence
-- [ ] Any reported issues fixed or logged as new phases
+- [x] Test case passes with pass signal recorded below
+- [x] Nik's report recorded verbatim in Evidence
+- [x] Any reported issues fixed or logged as new phases
 
 **Evidence:**
+- Nik's reply (2026-12-18, 8:03 PM PT), verbatim: "bro. you do it, just rc my computer". So Claude ran the check on Nik's MacBook Air over Remote Control (fresh clone of 46d8c47, Apple GPU, DPR 2, 1710 px wide plus 1024 and 760).
+- Result: typecheck clean, 102/102 tests, build ok, smoke all checks passed, 0 console errors. Keys, drags (follow the finger), scramble and reset work; 7×7 turns at a steady 60 fps; sharp and framed at every size.
+- Issues found and fixed in the next commit: Pyraminx `U L R B` left the tip out (engine grip now tip + middle layer, with a test; fewest bench pyraminx 30/30); Pyraminx and Megaminx start views showed one face or were edge-on (new start views); drags starting on the dark gap between stickers orbited instead of turning (now map to the piece's sticker); two blue buttons (Build is now plain).
+- Logged, not fixed: Megaminx palette has two greens and pink/purple that look alike (engine palette, Stage 6 polish); Pyraminx tips have no keys (buttons and drag work).
 
 
 **Notes:**

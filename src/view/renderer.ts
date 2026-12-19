@@ -111,8 +111,13 @@ export function createRenderer(container: HTMLElement): Renderer {
         current.dispose();
       }
       current = buildPuzzleObject(puzzle);
-      // Start where two or three faces show; the Pyraminx front face points at +z.
-      viewDir = puzzle.def.family === 'pyraminx' ? new THREE.Vector3(0.75, 0.45, 0.7) : new THREE.Vector3(0.62, 0.55, 1);
+      // Start a bit above, front-right, where two or three faces show evenly.
+      viewDir =
+        puzzle.def.family === 'pyraminx'
+          ? new THREE.Vector3(0.82, -0.2, 0.47)
+          : puzzle.def.family === 'megaminx'
+            ? new THREE.Vector3(0.45, 0.8, 1)
+            : new THREE.Vector3(0.62, 0.55, 1);
       scene.add(current.root);
       frame(current.radius, true);
       return current;

@@ -110,12 +110,27 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
     const r = canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, view.camera);
-    const hits = raycaster.intersectObjects(view.current.stickerMeshes, false);
-    if (!hits.length) return; // empty space or a piece body: let the camera orbit
+    const hits = raycaster.intersectObjects(view.current.pieceGroups, true);
+    if (!hits.length) return; // empty space: let the camera orbit
     const h = hits[0];
+    let position = h.object.userData.position as number | undefined;
+    if (position === undefined && h.face) {
+      // The dark gap around a sticker: use the piece's sticker on the face that was hit.
+      const n = h.face.normal;
+      const pieceIndex = view.current.pieceGroups.indexOf(h.object.parent as THREE.Group);
+      let best = 0.9;
+      for (const sid of pieceIndex >= 0 ? target.puzzle.pieces[pieceIndex].stickers : []) {
+        const d = dot(target.puzzle.stickers[sid].normal, [n.x, n.y, n.z]);
+        if (d > best) {
+          best = d;
+          position = sid;
+        }
+      }
+    }
+    if (position === undefined) return; // an unstickered side: orbit instead
     drag = {
       id: e.pointerId,
-      position: h.object.userData.position as number,
+      position,
       hit: [h.point.x, h.point.y, h.point.z],
       x: e.clientX,
       y: e.clientY,

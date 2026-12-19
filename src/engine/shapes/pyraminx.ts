@@ -28,7 +28,8 @@ export function makePyraminx(): PuzzleDef {
     const n = normalize(v);
     const top = length(v);
     grips.push({ name: name.toLowerCase(), normal: n, order: 3, lo: top - height / 3, hi: Infinity });
-    grips.push({ name, normal: n, order: 3, lo: top - (2 * height) / 3, hi: top - height / 3 });
+    // Uppercase = tip + middle layer (standard notation), lowercase = tip only.
+    grips.push({ name, normal: n, order: 3, lo: top - (2 * height) / 3, hi: Infinity });
   }
   return {
     id: 'pyraminx',

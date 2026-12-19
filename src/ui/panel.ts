@@ -69,7 +69,7 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
     }),
   );
   dimInputs.forEach((inp, i) => (inp.id = `dim-${'abc'[i]}`));
-  const buildBtn = h('button', { type: 'submit', className: 'primary', id: 'build-custom', textContent: 'Build' });
+  const buildBtn = h('button', { type: 'submit', id: 'build-custom', textContent: 'Build' });
   const customForm = h(
     'form',
     { className: 'custom-row', noValidate: true },

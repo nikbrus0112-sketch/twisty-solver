@@ -33,4 +33,13 @@ describe('shapes', () => {
   it.each(['cube-0', 'cube-11', 'cuboid-0x3x3', 'cuboid-1x1x1', 'cube-2.5', 'hexagon'])('rejects %s', (spec) => {
     expect(() => makeShape(spec)).toThrow();
   });
+  it('pyraminx U/L/R/B turn tip + middle layer, u/l/r/b the tip only', () => {
+    const p = makeShape('pyraminx');
+    for (const name of ['U', 'L', 'R', 'B']) {
+      const big = p.grips[p.gripByName.get(name)!];
+      const tip = p.grips[p.gripByName.get(name.toLowerCase())!];
+      expect(tip.pieces.every((x) => big.pieces.includes(x))).toBe(true);
+      expect(big.pieces.length).toBe(tip.pieces.length + 4); // axial center + 3 edges
+    }
+  });
 });
