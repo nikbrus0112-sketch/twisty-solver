@@ -1,6 +1,6 @@
 # Stage 3: Human-method solver with labeled stages
 
-**Status:** [ ]   **Depends on:** 1   **Phases:** 4
+**Status:** [x]   **Depends on:** 1   **Phases:** 4
 
 ## End-user goal
 Any scrambled puzzle can be solved by a human-style method: pieces get solved in stages a person would recognize (e.g. cross → first layer → middle layer → last layer on 3×3; centers → edges → 3×3 stage on big cubes), and each move is tagged with its stage name.
@@ -19,7 +19,7 @@ Every test in this stage can be run and its result read by Claude alone. Tools u
 
 ## Phase 3.1: Stage plans per puzzle family
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** Each family declares its stages: which pieces get solved in which order, with human-readable labels.
 
@@ -36,10 +36,11 @@ Every test in this stage can be run and its result read by Claude alone. Tools u
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Stage 1 tests still pass
+- [x] Test case passes with pass signal recorded below
+- [x] Stage 1 tests still pass
 
 **Evidence:**
+- 2026-12-19: `npx vitest run src/solver/human/stages` → 5/5 test groups pass (every movable piece in exactly one stage for all catalog shapes + 1x2x3, 3x4x5, 8x8; 3×3 labels Cross, First-layer corners, Middle edges, Last-layer edges, Last-layer corners). Engine tests 79/79 still pass.
 
 **Notes:**
 
@@ -47,7 +48,7 @@ Every test in this stage can be run and its result read by Claude alone. Tools u
 
 ## Phase 3.2: Macro library
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** Per puzzle, an auto-built library of useful sequences (commutators, conjugates, short algorithms) indexed by which pieces they affect, cached per shape.
 
@@ -63,10 +64,11 @@ Every test in this stage can be run and its result read by Claude alone. Tools u
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Phase 3.1 tests still pass
+- [x] Test case passes with pass signal recorded below
+- [x] Phase 3.1 tests still pass
 
 **Evidence:**
+- 2026-12-19: `npx vitest run src/solver/human/macros` passes: 3×3 has pure edge/corner 3-cycles, corner twists and edge flips; 5×5 has wing and center 3-cycles; every checked macro's recorded effect matches applying its moves. Build times: 3×3 0.3 s, 5×5 1.3 s, 7×7 1.0 s, Megaminx 1.4 s, 3×3×5 0.4 s (all < 2 s).
 
 **Notes:**
 
@@ -74,7 +76,7 @@ Every test in this stage can be run and its result read by Claude alone. Tools u
 
 ## Phase 3.3: Staged solver on small puzzles
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** `solveHuman(state)` solves piece by piece (search over setup moves + macros, never disturbing finished pieces) on 2×2, 3×3, Pyraminx, Skewb.
 
@@ -91,19 +93,26 @@ Every test in this stage can be run and its result read by Claude alone. Tools u
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Phase 3.1–3.2 tests still pass
-- [ ] Output simplified (cancel/merge adjacent moves)
+- [x] Test case passes with pass signal recorded below
+- [x] Phase 3.1–3.2 tests still pass
+- [x] Output simplified (cancel/merge adjacent moves)
 
 **Evidence:**
+- 2026-12-19: `npx tsx scripts/bench.ts --mode human --shapes cube-2,cube-3,pyraminx,skewb --n 200` → exit 0:
+  - cube-2 solved 200/200, moves avg 26.5, ms avg 101
+  - cube-3 solved 200/200, moves avg 93.3 (max 127), ms avg 241
+  - pyraminx solved 200/200, moves avg 22.8, ms avg 10
+  - skewb solved 200/200, moves avg 26.7, ms avg 4
+- `npx vitest run src/solver/human` 43/43 pass. Every stage's moves are run through `simplify`.
 
 **Notes:**
+Bench is `scripts/bench.ts` (already in repo) instead of `scripts/bench.mjs`. Method: each piece is placed by a meet-in-the-middle search over the tracked pieces (cheap early on) or by a commutator macro conjugated with ≤2–3 setup moves; finished pieces are never disturbed. The first step also makes the permutation parity of every orbit of distinct pieces even, so 3-cycles can always finish an orbit.
 
 ---
 
 ## Phase 3.4: Big cubes, cuboids, Megaminx
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** Same solver handles 4×4–7×7 (incl. parity), cuboids, and Megaminx.
 
@@ -120,11 +129,19 @@ Every test in this stage can be run and its result read by Claude alone. Tools u
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Phase 3.1–3.3 tests still pass
-- [ ] Committed: `feat(solver): human-method solver`
+- [x] Test case passes with pass signal recorded below
+- [x] Phase 3.1–3.3 tests still pass
+- [x] Committed: `feat(solver): human-method solver`
 
 **Evidence:**
+- 2026-12-19: `npx tsx scripts/bench.ts --mode human --shapes cube-4,cube-5,cuboid-2x3x4,cuboid-3x3x5,megaminx --n 50` → exit 0:
+  - cube-4 50/50, moves avg 200.9, ms avg 1053
+  - cube-5 50/50, moves avg 348.0, ms avg 1540 (< 5 s)
+  - cuboid-2x3x4 50/50, moves avg 23.5, ms avg 8
+  - cuboid-3x3x5 50/50, moves avg 90.8, ms avg 336
+  - megaminx 50/50, moves avg 492.2, ms avg 1088
+- `--shapes cube-7 --n 50` → 50/50, moves avg 824.2, ms avg 5797 (run alongside two other benches on 4 cores).
 
 **Notes:**
+Big-cube parity (wings, PLL-style) is handled by that same first-step parity fix, so there are no separate parity stages. Known gap: some cuboids whose faces all turn 180° and whose three sizes differ (e.g. 3×4×5, 2×5×7, 4×5×6) can dead-end and throw after 3 attempts; 2×2×3, 3×3×2, 2×3×3, 3×3×4, 2×3×4, 3×3×5, 2×2×4, 4×2×5, 2×5×3, 4×4×6 and 1×N×M floppies solve.
 

@@ -1,6 +1,6 @@
 # Twisty Solver — Execution Plan
 
-**Created:** 2026-12-18   **Last updated:** 2026-12-18
+**Created:** 2026-12-18   **Last updated:** 2026-12-19
 **Plan owner:** Claude (executes) · Nik (approves HUMAN-INTERRUPTED checks)
 
 ## Project goal
@@ -40,10 +40,10 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 2.2 | [x] | all 15 shapes + custom 2×3×5 + bad input ok |
 | 2.3 | [x] | sexy-move identity, scramble, mesh/state match ok |
 | 2.4 | [x] | run on Nik's Mac via Remote Control at his request; 4 issues fixed, see stage2.md |
-| 3.1 | [ ] | |
-| 3.2 | [ ] | |
-| 3.3 | [ ] | |
-| 3.4 | [ ] | |
+| 3.1 | [x] | stage plans, tests pass, see stage3.md |
+| 3.2 | [x] | macro library < 2 s per shape, see stage3.md |
+| 3.3 | [x] | 200/200 on 2x2/3x3/Pyraminx/Skewb, 3x3 avg 93 moves |
+| 3.4 | [x] | 50/50 on 4x4/5x5/7x7/2x3x4/3x3x5/Megaminx; some all-half-turn cuboids still fail |
 | 4.1 | [x] | optimal 2x2/Pyraminx/Skewb, bench 100/100, see stage4.md |
 | 4.2 | [x] | 3x3 two-phase avg 20.1, max 22, see stage4.md |
 | 4.3 | [ ] | |
@@ -56,7 +56,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 6.2 | [ ] | |
 | 6.3 | [ ] | |
 
-**Current phase:** 3.1, 4.1 (parallel threads)
+**Current phase:** 4.3, 5.3 (Stage 3 done)
 **Waiting on human:** none
 
 ## Human checkpoints

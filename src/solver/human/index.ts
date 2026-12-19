@@ -1,6 +1,5 @@
 import type { Solver } from '../types';
+import { solveHumanImpl } from './solve';
 
-/** Human-method solver. Owned by Stage 3 (plan/stage3.md). */
-export const solveHuman: Solver = () => {
-  throw new Error('Human solver not implemented yet (Stage 3)');
-};
+/** Human-method solver: stage-labeled, piece by piece. Owned by Stage 3 (plan/stage3.md). */
+export const solveHuman: Solver = (puzzle, state, opts) => solveHumanImpl(puzzle, state, opts);
