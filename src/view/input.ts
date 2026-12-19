@@ -1,8 +1,8 @@
 // Keyboard and pointer-drag input that turns the puzzle. Owned by Stage 2 (plan/stage2.md).
-import * as THREE from 'three';
-import type { Move, Puzzle, Vec3 } from '../engine';
-import { cross, dot, sub } from '../engine';
-import type { Renderer } from './renderer';
+import * as THREE from "three";
+import type { Move, Puzzle, Vec3 } from "../engine";
+import { cross, dot, sub } from "../engine";
+import type { Renderer } from "./renderer";
 
 export interface InputTarget {
   readonly puzzle: Puzzle;
@@ -13,7 +13,12 @@ export interface InputTarget {
 }
 
 /** Move for a key press: letter = outer grip, Shift = counter-clockwise, digit prefix = layer depth. */
-export function keyToMove(puzzle: Puzzle, letter: string, shift: boolean, depth: number): Move | null {
+export function keyToMove(
+  puzzle: Puzzle,
+  letter: string,
+  shift: boolean,
+  depth: number,
+): Move | null {
   const L = letter.toUpperCase();
   const names = depth > 1 ? [`${depth}${L}`] : [L, letter.toLowerCase()];
   for (const name of names) {
@@ -53,14 +58,19 @@ export function dragToMove(
     const vl = Math.hypot(...v);
     if (vl < 1e-6) continue;
     const eps = 0.05 / vl;
-    const p1 = project([hit[0] + v[0] * eps, hit[1] + v[1] * eps, hit[2] + v[2] * eps]);
+    const p1 = project([
+      hit[0] + v[0] * eps,
+      hit[1] + v[1] * eps,
+      hit[2] + v[2] * eps,
+    ]);
     const sx = p1[0] - p0[0];
     const sy = p1[1] - p0[1];
     const sl = Math.hypot(sx, sy);
     if (sl < 1e-9) continue;
     const c = (sx * dx + sy * dy) / sl;
     // Prefer the grip closest to the sticker (inner slices win only when they contain it).
-    if (!best || Math.abs(c) > best.score + 1e-6) best = { grip: g.index, score: Math.abs(c), sign: Math.sign(c) };
+    if (!best || Math.abs(c) > best.score + 1e-6)
+      best = { grip: g.index, score: Math.abs(c), sign: Math.sign(c) };
   }
   if (!best || best.score < 0.5) return null;
   const o = puzzle.grips[best.grip].order;
@@ -77,12 +87,21 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
 
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement | null;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+    if (
+      el &&
+      (el.tagName === "INPUT" ||
+        el.tagName === "TEXTAREA" ||
+        el.tagName === "SELECT" ||
+        el.isContentEditable)
+    )
+      return;
     if (e.ctrlKey || e.metaKey || e.altKey || !target.inputEnabled) return;
     const now = performance.now();
     const digit = /^Digit(\d)$/.exec(e.code);
     if (digit && !e.shiftKey) {
-      depth = Number(digit[1]);
+      // Digits typed close together build a number, so big cubes can reach layer 12 or 50.
+      depth =
+        now - depthAt < 1000 ? depth * 10 + Number(digit[1]) : Number(digit[1]);
       depthAt = now;
       return;
     }
@@ -103,27 +122,52 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
     return [((p.x + 1) / 2) * r.width, ((1 - p.y) / 2) * r.height];
   }
 
-  let drag: { id: number; position: number; hit: Vec3; x: number; y: number; done: boolean } | null = null;
+  let drag: {
+    id: number;
+    position: number;
+    hit: Vec3;
+    x: number;
+    y: number;
+    done: boolean;
+  } | null = null;
 
   function onDown(e: PointerEvent) {
     if (e.button !== 0 || !target.inputEnabled || !view.current) return;
     const r = canvas.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    const ndc = new THREE.Vector2(
+      ((e.clientX - r.left) / r.width) * 2 - 1,
+      -((e.clientY - r.top) / r.height) * 2 + 1,
+    );
     raycaster.setFromCamera(ndc, view.camera);
-    const hits = raycaster.intersectObjects(view.current.pieceGroups, true);
-    if (!hits.length) return; // empty space: let the camera orbit
-    const h = hits[0];
-    let position = h.object.userData.position as number | undefined;
-    if (position === undefined && h.face) {
-      // The dark gap around a sticker: use the piece's sticker on the face that was hit.
-      const n = h.face.normal;
-      const pieceIndex = view.current.pieceGroups.indexOf(h.object.parent as THREE.Group);
-      let best = 0.9;
-      for (const sid of pieceIndex >= 0 ? target.puzzle.pieces[pieceIndex].stickers : []) {
-        const d = dot(target.puzzle.stickers[sid].normal, [n.x, n.y, n.z]);
-        if (d > best) {
-          best = d;
-          position = sid;
+    let position: number | undefined;
+    let point: Vec3;
+    if (view.current.pick) {
+      // Big puzzles: no per-piece meshes; the object finds the sticker itself.
+      const p = view.current.pick(raycaster.ray);
+      if (!p) return;
+      position = p.position;
+      point = p.point;
+    } else {
+      const hits = raycaster.intersectObjects(view.current.pieceGroups, true);
+      if (!hits.length) return; // empty space: let the camera orbit
+      const h = hits[0];
+      point = [h.point.x, h.point.y, h.point.z];
+      position = h.object.userData.position as number | undefined;
+      if (position === undefined && h.face) {
+        // The dark gap around a sticker: use the piece's sticker on the face that was hit.
+        const n = h.face.normal;
+        const pieceIndex = view.current.pieceGroups.indexOf(
+          h.object.parent as THREE.Group,
+        );
+        let best = 0.9;
+        for (const sid of pieceIndex >= 0
+          ? target.puzzle.pieces[pieceIndex].stickers
+          : []) {
+          const d = dot(target.puzzle.stickers[sid].normal, [n.x, n.y, n.z]);
+          if (d > best) {
+            best = d;
+            position = sid;
+          }
         }
       }
     }
@@ -131,7 +175,7 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
     drag = {
       id: e.pointerId,
       position,
-      hit: [h.point.x, h.point.y, h.point.z],
+      hit: point,
       x: e.clientX,
       y: e.clientY,
       done: false,
@@ -147,7 +191,13 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
     const dy = e.clientY - drag.y;
     if (Math.hypot(dx, dy) < 12) return;
     drag.done = true;
-    const m = dragToMove(target.puzzle, drag.position, drag.hit, [dx, dy], project);
+    const m = dragToMove(
+      target.puzzle,
+      drag.position,
+      drag.hit,
+      [dx, dy],
+      project,
+    );
     if (m) target.turn(m);
   }
 
@@ -157,17 +207,17 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
     view.controls.enabled = true;
   }
 
-  window.addEventListener('keydown', onKey);
+  window.addEventListener("keydown", onKey);
   // Capture phase so we see the press before OrbitControls and can keep it from orbiting.
-  canvas.addEventListener('pointerdown', onDown, { capture: true });
-  canvas.addEventListener('pointermove', onMove);
-  canvas.addEventListener('pointerup', onUp);
-  canvas.addEventListener('pointercancel', onUp);
+  canvas.addEventListener("pointerdown", onDown, { capture: true });
+  canvas.addEventListener("pointermove", onMove);
+  canvas.addEventListener("pointerup", onUp);
+  canvas.addEventListener("pointercancel", onUp);
   return () => {
-    window.removeEventListener('keydown', onKey);
-    canvas.removeEventListener('pointerdown', onDown, { capture: true });
-    canvas.removeEventListener('pointermove', onMove);
-    canvas.removeEventListener('pointerup', onUp);
-    canvas.removeEventListener('pointercancel', onUp);
+    window.removeEventListener("keydown", onKey);
+    canvas.removeEventListener("pointerdown", onDown, { capture: true });
+    canvas.removeEventListener("pointermove", onMove);
+    canvas.removeEventListener("pointerup", onUp);
+    canvas.removeEventListener("pointercancel", onUp);
   };
 }

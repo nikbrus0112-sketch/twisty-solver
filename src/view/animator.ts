@@ -11,7 +11,7 @@ export interface AnimatorOptions {
 
 interface Running {
   move: Move;
-  groups: THREE.Group[];
+  groups: THREE.Object3D[];
   axis: THREE.Vector3;
   angle: number;
   start: number;
@@ -74,6 +74,7 @@ export class Animator {
     this.queue = [];
     if (this.running) {
       for (const g of this.running.groups) g.quaternion.identity();
+      if (this.running.groups.length) this.obj?.endTurn?.();
       this.running = null;
     }
     this.flushIdle();
@@ -121,7 +122,6 @@ export class Animator {
 
   private begin(move: Move, now: number) {
     const p = this.puzzle!;
-    this.obj!.showInner(true);
     const grip = p.grips[move.grip];
     const steps = shortestSteps(move.amount, grip.order);
     // Engine amount 1 = clockwise seen from outside = negative right-hand angle about the normal.
@@ -131,9 +131,19 @@ export class Animator {
     const duration = Number.isFinite(this.speed)
       ? ((this.baseMs * (0.6 + 0.4 * fraction)) / this.speed) / (this.steady ? 1 : 1 + Math.min(backlog, 20) * 0.15)
       : 0;
+    // Instant turns skip the visual setup entirely: they commit in this same tick.
+    const obj = this.obj!;
+    let groups: THREE.Object3D[] = [];
+    if (duration > 0) {
+      if (obj.beginTurn) groups = obj.beginTurn(move.grip);
+      else {
+        obj.showInner(true);
+        groups = grip.pieces.map((i) => obj.pieceGroups[i]);
+      }
+    }
     this.running = {
       move,
-      groups: grip.pieces.map((i) => this.obj!.pieceGroups[i]),
+      groups,
       axis: new THREE.Vector3(...grip.normal).normalize(),
       angle,
       start: now,
@@ -144,6 +154,7 @@ export class Animator {
   private complete() {
     const r = this.running!;
     for (const g of r.groups) g.quaternion.identity();
+    if (r.groups.length) this.obj?.endTurn?.();
     this.running = null;
     this.onCommit(r.move);
   }

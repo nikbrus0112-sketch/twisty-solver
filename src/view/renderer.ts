@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Puzzle } from '../engine';
 import { buildPuzzleObject, type PuzzleObject } from './meshes';
+import { buildBigCubeObject, useBigMesh } from './bigmesh';
 
 export interface Renderer {
   readonly renderer: THREE.WebGLRenderer;
@@ -110,7 +111,7 @@ export function createRenderer(container: HTMLElement): Renderer {
         scene.remove(current.root);
         current.dispose();
       }
-      current = buildPuzzleObject(puzzle);
+      current = useBigMesh(puzzle) ? buildBigCubeObject(puzzle) : buildPuzzleObject(puzzle);
       // Start a bit above, front-right, where two or three faces show evenly.
       viewDir =
         puzzle.def.family === 'pyraminx'

@@ -20,6 +20,16 @@ export interface PuzzleObject {
   /** Color index currently shown at each position (what the meshes display). */
   shown: Uint8Array;
   setColors(state: State): void;
+  /** Recolor only these positions (after a move: the grip's stickers). Faster than setColors on big puzzles. */
+  setColorsAt?(state: State, positions: ArrayLike<number>): void;
+  /**
+   * Objects to rotate while grip `grip` turns. Without it the animator rotates the grip's
+   * piece groups. `endTurn` is called when the turn ends (committed or snapped back).
+   */
+  beginTurn?(grip: number): THREE.Object3D[];
+  endTurn?(): void;
+  /** Sticker position and world point under a ray, for objects without per-piece meshes. */
+  pick?(ray: THREE.Ray): { position: number; point: Vec3 } | null;
   /**
    * Show the inside faces of the pieces (the cut surfaces). They are only visible while a layer
    * is turning, and hiding them otherwise keeps big puzzles fast.

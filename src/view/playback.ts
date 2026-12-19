@@ -1,6 +1,9 @@
 // Solve playback: steps through a solution with play/pause/step/seek and a speed setting.
 // Owned by Stage 5 (plan/stage5.md). Pure bookkeeping; the actual animation is done by a Driver.
-import { type Move, type Puzzle, type State, applyMove, invertMove } from '../engine';
+import { type Move, type Puzzle, type State, applyMoveInPlace, invertMove } from '../engine';
+
+/** Memory for stored in-between states; long solutions keep one every few moves and replay the rest. */
+const CHECKPOINT_BYTES = 64e6;
 import type { SolveStage } from '../solver/types';
 
 /** What playback needs from the 3D view. */
@@ -28,8 +31,12 @@ export function speedLabel(s: number): string {
 }
 
 export class Playback {
-  /** prefix[i] = state after the first i moves. */
-  private readonly prefix: State[];
+  /** checkpoints[j] = state after the first j·every moves. */
+  private readonly checkpoints: State[] = [];
+  private readonly every: number;
+  /** Last state worked out by stateAt (playback mostly moves one step at a time). */
+  private cache: { i: number; s: State } | null = null;
+  private readonly tmp: State;
   private _index = 0;
   private _playing = false;
   /** Bumped on every interruption so stale async loops stop. */
@@ -44,8 +51,14 @@ export class Playback {
     private readonly driver: PlaybackDriver,
     private readonly events: PlaybackEvents = {},
   ) {
-    this.prefix = [start];
-    for (const m of moves) this.prefix.push(applyMove(puzzle, this.prefix[this.prefix.length - 1], m));
+    this.every = Math.max(1, Math.ceil((moves.length * start.length * 2) / CHECKPOINT_BYTES));
+    this.tmp = new Uint16Array(start.length);
+    const cur = start.slice() as State;
+    this.checkpoints.push(start.slice() as State);
+    moves.forEach((m, i) => {
+      applyMoveInPlace(puzzle, cur, m, this.tmp);
+      if ((i + 1) % this.every === 0) this.checkpoints.push(cur.slice() as State);
+    });
     driver.setSpeed(this._speed);
   }
 
@@ -64,10 +77,23 @@ export class Playback {
   }
   /** State the puzzle should show at the current index. */
   get state(): State {
-    return this.prefix[this._index];
+    return this.stateAt(this._index);
   }
+  /** State after the first i moves. Treat it as read-only. */
   stateAt(i: number): State {
-    return this.prefix[Math.max(0, Math.min(this.moves.length, i))];
+    i = Math.max(0, Math.min(this.moves.length, i));
+    if (this.every === 1) return this.checkpoints[i];
+    if (this.cache && this.cache.i === i) return this.cache.s;
+    const j = Math.floor(i / this.every);
+    let from = j * this.every;
+    let s: State;
+    if (this.cache && this.cache.i >= from && this.cache.i <= i) {
+      from = this.cache.i;
+      s = this.cache.s;
+    } else s = this.checkpoints[j].slice() as State;
+    for (let k = from; k < i; k++) applyMoveInPlace(this.puzzle, s, this.moves[k], this.tmp);
+    this.cache = { i, s };
+    return s;
   }
 
   /** Stage containing the next move to play (or the last stage when done). */
@@ -190,7 +216,7 @@ export class Playback {
 
   private seekInternal(i: number) {
     this._index = Math.max(0, Math.min(this.moves.length, i));
-    this.driver.show(this.prefix[this._index]);
+    this.driver.show(this.stateAt(this._index));
     this.changed();
   }
 
@@ -203,7 +229,7 @@ export class Playback {
 
   private interrupt() {
     this.interruptAnimation();
-    this.driver.show(this.prefix[this._index]);
+    this.driver.show(this.stateAt(this._index));
   }
 
   private changed() {

@@ -5,7 +5,8 @@ import {
   type Move,
   type Puzzle,
   type State,
-  applyMove,
+  applyMoveInPlace,
+  applyMoves,
   colors,
   formatMoves,
   isSolved,
@@ -50,12 +51,17 @@ const view = createRenderer(viewport);
 view.onFrame((now) => animator.tick(now));
 
 let commits = 0;
+let commitTmp = new Uint16Array(0);
 animator.onCommit = (m) => {
   commits++;
-  app.state = applyMove(app.puzzle, app.state, m);
+  // In place and only the moved stickers: big cubes commit many turns per frame.
+  if (commitTmp.length < app.state.length) commitTmp = new Uint16Array(app.state.length);
+  applyMoveInPlace(app.puzzle, app.state, m, commitTmp); // app.state is always our own copy
   if (!playback) app.moveCount++;
   settleTurnWaiters(false);
-  view.current!.setColors(app.state);
+  const obj = view.current!;
+  if (obj.setColorsAt) obj.setColorsAt(app.state, app.puzzle.grips[m.grip].src);
+  else obj.setColors(app.state);
   refreshStatus();
 };
 
@@ -99,7 +105,7 @@ const driver: PlaybackDriver = {
     settleTurnWaiters(true);
   },
   show(s) {
-    app.state = s;
+    app.state = s.slice() as State;
     view.current!.setColors(s);
     refreshStatus();
   },
@@ -221,8 +227,7 @@ function doScramble() {
   dropSolution();
   animator.clear();
   const moves = scramble(app.puzzle);
-  let s = solvedState(app.puzzle);
-  for (const m of moves) s = applyMove(app.puzzle, s, m);
+  const s = applyMoves(app.puzzle, solvedState(app.puzzle), moves);
   app.state = s;
   app.moveCount = 0;
   view.current!.setColors(s);
@@ -263,7 +268,7 @@ const handle = {
   set state(s: State) {
     animator.clear();
     settleTurnWaiters(true);
-    app.state = s;
+    app.state = s.slice() as State;
     view.current!.setColors(s);
     refreshStatus();
   },
