@@ -1,0 +1,28 @@
+{
+  "name": "twisty-solver",
+  "version": "1.0.0",
+  "description": "Virtual twisty puzzles (NxN cubes, cuboids, Pyraminx, Skewb, Megaminx) with an animated solver",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "bench": "tsx scripts/bench.ts"
+  },
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": true
+}

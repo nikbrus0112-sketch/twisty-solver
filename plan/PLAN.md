@@ -1,0 +1,79 @@
+# Twisty Solver — Execution Plan
+
+**Created:** 2026-12-18   **Last updated:** 2026-12-18
+**Plan owner:** Claude (executes) · Nik (approves HUMAN-INTERRUPTED checks)
+
+## Project goal
+A browser app where you pick a twisty puzzle (2×2 up to big NxN cubes, any cuboid like 2×3×4 via custom dimensions, Pyraminx, Skewb, Megaminx), see it in 3D, turn and scramble it, then press Solve. The computer finds a solution and plays it back move by move, live, with a speed slider. A toggle picks between a human-style method (each stage labeled) and a fewest-moves solve. Done means every listed shape scrambles and solves reliably in the browser, and the code lives in a GitHub repo that's easy to keep building on.
+
+## Assumptions and constraints
+- Stack: TypeScript + Vite + three.js, tests with vitest, Node 22 (assumed).
+- One generic geometry engine: every puzzle is a polyhedron cut by planes; stickers come from clipping faces, moves are sticker permutations. Shapes are data, not separate code paths (assumed).
+- Cuboids: a face whose two side lengths differ only turns 180° (standard cuboid rules).
+- "Fewest moves" is truly optimal only where that's feasible (2×2, Pyraminx, Skewb); 3×3 uses Kociemba two-phase (near-optimal, ~20 moves); big cubes, cuboids and Megaminx get a best-effort shortened solve, and the UI says so (assumed).
+- Solving runs in a Web Worker so the page never freezes (assumed).
+- Repo: `nikbrus0112-sketch/twisty-solver`, private.
+- Parallel work: see "Working in parallel" in `CLAUDE.md`.
+
+## Stage table
+
+| Stage | End-user goal | Testing layer | Depends on | Phases |
+|---|---|---|---|---|
+| 1 | Every puzzle shape exists as a correct, turnable model (proven by tests) | AUTONOMOUS | — | 4 |
+| 2 | Open the app, pick any shape or custom size, see it in 3D, turn and scramble it | HUMAN-INTERRUPTED (2.4) | 1 | 4 |
+| 3 | Any scrambled puzzle can be solved with a human-style, stage-labeled method | AUTONOMOUS | 1 | 4 |
+| 4 | Fewest-moves toggle gives much shorter solutions | AUTONOMOUS | 1, 3 | 4 |
+| 5 | Press Solve and watch it solve live, with speed, pause, step and stage labels | HUMAN-INTERRUPTED (5.4) | 2, 3, 4 | 4 |
+| 6 | Polished, documented, pushed to GitHub, easy to run | HUMAN-INTERRUPTED (6.3) | 5 | 3 |
+
+## Status board
+
+Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
+
+| Phase | Status | Evidence / note |
+|---|---|---|
+| 1.1 | [x] | engine tests 79/79, see stage1.md |
+| 1.2 | [x] | engine tests 79/79, see stage1.md |
+| 1.3 | [x] | engine tests 79/79, see stage1.md |
+| 1.4 | [x] | engine tests 79/79, see stage1.md |
+| 2.1 | [ ] | |
+| 2.2 | [ ] | |
+| 2.3 | [ ] | |
+| 2.4 | [ ] | |
+| 3.1 | [ ] | |
+| 3.2 | [ ] | |
+| 3.3 | [ ] | |
+| 3.4 | [ ] | |
+| 4.1 | [ ] | |
+| 4.2 | [ ] | |
+| 4.3 | [ ] | |
+| 4.4 | [ ] | |
+| 5.1 | [ ] | |
+| 5.2 | [ ] | |
+| 5.3 | [ ] | |
+| 5.4 | [ ] | |
+| 6.1 | [ ] | |
+| 6.2 | [ ] | |
+| 6.3 | [ ] | |
+
+**Current phase:** 2.1, 3.1, 4.1 (parallel threads)
+**Waiting on human:** none
+
+## Human checkpoints
+- Phase 2.4: Nik runs `npm run dev`, tries each shape + a custom size, turns and scrambles → reports anything that looks or feels wrong
+- Phase 5.4: Nik scrambles several shapes, solves in both modes at several speeds → reports whether playback is clear and smooth
+- Phase 6.3: Nik clones the repo fresh and follows the README → reports it ran first try
+
+## Conventions
+- Stage files: `stage<N>.md`, one per stage, never renumbered.
+- Phase IDs: `<stage>.<phase>`, never reused.
+- A phase is `[x]` only when its test passed AND every completion criterion is ticked AND evidence is recorded in the stage file.
+- Status board here is updated in the same turn as any stage-file status change.
+
+## Revision log
+| Date | Change | Reason |
+|---|---|---|
+| 2026-12-18 | Plan created | — |
+| 2026-12-18 | Stages 2, 3 and 4 run as parallel threads after Stage 1; shared solver API stubbed in `src/solver/` and bench in `scripts/bench.ts`; Stage 4.3 waits for Stage 3 | Nik asked to split stages across threads |
+
+## Tombstones

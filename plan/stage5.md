@@ -1,0 +1,127 @@
+# Stage 5: Animated solve playback
+
+**Status:** [ ]   **Depends on:** 2, 3, 4   **Phases:** 4
+
+## End-user goal
+Nik presses Solve and watches the puzzle solve itself in real time, with a speed slider, pause, step forward/back, a move list highlighting the current move and the current stage name. He can also skip animation and jump straight to solved.
+
+## Validation (whole stage)
+- **Scenario:** Scramble 3×3 → Solve (human) → play at 2× → pause → step back 3 → resume → finished and solved; repeat in fewest mode on Megaminx.
+- **Pass signal:** Smoke script reports final state solved and move index matches list; Nik confirms it's clear.
+- **Run by:** Claude prepares, human observes
+
+## Testing layer
+**HUMAN-INTERRUPTED**
+
+The following phases need a person, because Claude cannot judge how turning feels or whether the 3D view looks right on Nik's screen:
+- Phase 5.4: Nik watches solves in both modes at several speeds and reports whether playback is clear and smooth
+All other phases in this stage are autonomous.
+
+---
+
+## Phase 5.1: Playback engine
+
+**Status:** [ ]
+
+**Goal:** A controller plays a move list through the animator: play, pause, step ±1, jump to start/end, speed (0.25×–20× plus Instant).
+
+**Deliverables:**
+- `src/view/playback.ts`
+- tests for index/state bookkeeping
+
+**Test case (Claude-driven):**
+- **Setup:** Stages 2–4 done.
+- **Action:** `npx vitest run src/view/playback`
+- **Expected:** Stepping back and forth keeps engine state equal to scramble + moves[0..i].
+- **Pass signal:** vitest exit 0.
+- **Layer:** Autonomous
+
+**Completion criteria:**
+- [ ] Test case passes with pass signal recorded below
+- [ ] Stage 2 smoke still passes
+
+**Evidence:**
+
+**Notes:**
+
+---
+
+## Phase 5.2: Solve panel
+
+**Status:** [ ]
+
+**Goal:** Solve button, Human/Fewest toggle, live-or-instant option, speed slider, transport buttons, move list grouped by stage with current move highlighted, 'optimal' badge when proven.
+
+**Deliverables:**
+- `src/ui/solvePanel.ts`
+- styles
+
+**Test case (Claude-driven):**
+- **Setup:** Phase 5.1 done.
+- **Action:** Smoke script: scramble, solve, read move list DOM.
+- **Expected:** Move list length matches solver output; stage headings present.
+- **Pass signal:** Script prints `move list ok`, `stage headings ok`.
+- **Layer:** Autonomous
+
+**Completion criteria:**
+- [ ] Test case passes with pass signal recorded below
+- [ ] Phase 5.1 tests pass
+
+**Evidence:**
+
+**Notes:**
+
+---
+
+## Phase 5.3: End-to-end flows
+
+**Status:** [ ]
+
+**Goal:** Full flows work: solve while busy is blocked cleanly, turning the puzzle by hand mid-playback cancels playback, shape switch resets.
+
+**Deliverables:**
+- Wiring in `src/main.ts`
+- `scripts/smoke.mjs` extended
+
+**Test case (Claude-driven):**
+- **Setup:** Phase 5.2 done.
+- **Action:** `node scripts/smoke.mjs --flow solve`
+- **Expected:** For 3×3, 5×5, Pyraminx, Megaminx, 2×3×4: scramble → solve → play to end (Instant) → solved.
+- **Pass signal:** Script prints `solved` for each shape, 0 console errors.
+- **Layer:** Autonomous
+
+**Completion criteria:**
+- [ ] Test case passes with pass signal recorded below
+- [ ] All earlier smoke and unit tests pass
+
+**Evidence:**
+
+**Notes:**
+
+---
+
+## Phase 5.4: Playback check (Nik)
+
+**Status:** [ ]
+
+**Goal:** Nik confirms playback is clear and the speed range is right.
+
+**Deliverables:**
+- Pushed build
+
+**Test case (Claude-driven):**
+- **Setup:** Phases 5.1–5.3 done, pushed.
+- **Action:** Nik pulls, runs, solves several shapes in both modes at slow and fast speeds.
+- **Expected:** Moves are easy to follow at slow speed, fast speed is fast, labels make sense.
+- **Pass signal:** Nik's reply: OK or list of issues.
+- **Layer:** Human-interrupted (Nik tries it and reports)
+
+**Completion criteria:**
+- [ ] Test case passes with pass signal recorded below
+- [ ] Nik's report recorded verbatim
+- [ ] Issues fixed or logged as new phases
+
+**Evidence:**
+
+**Notes:**
+
