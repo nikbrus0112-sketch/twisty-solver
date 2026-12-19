@@ -228,9 +228,11 @@ if (phases.includes('5')) {
           moves: a.lastSolve.moves.length,
           stages: document.querySelectorAll('#move-list .stage-title').length,
           mesh: a.meshMatchesState(),
+          note: a.lastSolve.note ?? '',
+          shownNote: document.querySelector('#solve-note')?.textContent ?? '',
         };
       });
-      check(info.solved && info.mesh && info.listed === info.moves && info.stages >= 1,
+      check(info.solved && info.mesh && info.listed === info.moves && info.stages >= 1 && info.note === info.shownNote,
         `${mode} ${spec}: solved=${info.solved} moves=${info.moves} listed=${info.listed} stages=${info.stages}`);
     }
   }

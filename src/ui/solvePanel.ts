@@ -174,6 +174,7 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
       );
       if (r.optimal) summary.append(' ', h('span', { className: 'badge', title: 'Proven shortest possible' }, 'Optimal'));
       else if (r.mode === 'fewest') summary.append(' ', h('span', { className: 'badge dim', title: 'Short, but not proven shortest' }, 'Best found'));
+      if (r.note) summary.append(h('div', { className: 'muted small', id: 'solve-note' }, r.note));
       list.replaceChildren();
       moveEls = [];
       const nonEmpty = r.stages.filter((st) => st.end > st.start);
