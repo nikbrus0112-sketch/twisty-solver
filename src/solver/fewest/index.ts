@@ -1,6 +1,6 @@
 import { solveHuman } from '../human';
 import type { SolveResult, SolveStage, Solver } from '../types';
-import { finishWithTwoPhase } from './bigcube';
+import { finishWithTwoPhase, reductionSolve } from './bigcube';
 import { Aborted } from './coord';
 import { solveKociemba } from './kociemba';
 import { puzzleRotations, rotateState } from './model';
@@ -39,14 +39,28 @@ export const solveFewest: Solver = (puzzle, state, opts = {}) => {
   let stages = human.stages;
   const dims = puzzle.def.dims;
   if (puzzle.def.family === 'cube' && dims && dims[0] >= 4) {
-    const r = finishWithTwoPhase(puzzle, state, moves, check);
-    if (r) {
-      moves = [...moves.slice(0, r.cut), ...r.tail];
-      stages = [
-        ...stages.filter((st) => st.start < r.cut).map((st) => ({ ...st, end: Math.min(st.end, r.cut) })),
-        { label: '3×3 stage (two-phase)', start: r.cut, end: moves.length },
-      ];
+    // Reduction: the human method's centers, then pair edges and finish as a 3×3.
+    const centers = human.stages.find((st) => st.label === 'Centers');
+    // (Pairing gets stuck on the extra wing orbits of 6×6 and up, so only 4×4 and 5×5.)
+    const red =
+      centers && centers.start === 0 && dims[0] <= 5 ? reductionSolve(puzzle, state, human.moves.slice(0, centers.end), check) : null;
+    if (red && red.moves.length < moves.length) {
+      moves = red.moves;
+      stages = red.stages;
+    } else {
+      // Fallback: keep the human solve and only finish its last part with two-phase.
+      const r = finishWithTwoPhase(puzzle, state, moves, check);
+      if (r) {
+        moves = [...moves.slice(0, r.cut), ...r.tail];
+        stages = [
+          ...stages.filter((st) => st.start < r.cut).map((st) => ({ ...st, end: Math.min(st.end, r.cut) })),
+          { label: '3×3 stage (two-phase)', start: r.cut, end: moves.length },
+        ];
+      }
     }
+  }
+  if (moves === human.moves) {
+    return { ...done(moves, stages, false), note: 'No shorter solution found: same as the human method.' };
   }
   return done(moves, stages, false);
 };

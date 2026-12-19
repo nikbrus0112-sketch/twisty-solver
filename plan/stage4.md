@@ -1,6 +1,6 @@
 # Stage 4: Fewest-moves solver
 
-**Status:** [~]   **Depends on:** 1, 3   **Phases:** 4
+**Status:** [x]   **Depends on:** 1, 3   **Phases:** 4
 
 ## End-user goal
 Flipping the toggle to Fewest moves gives much shorter solutions: provably optimal where feasible, near-optimal on 3×3, and best-effort short everywhere else, with the UI saying which.
@@ -78,35 +78,40 @@ Every test in this stage can be run and its result read by Claude alone. Tools u
 
 ## Phase 4.3: Best-effort short solves
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** Big cubes and cuboids: reduction with shorter search, then two-phase on the reduced 3×3; Megaminx: deeper per-step search. Always pick the shorter of human vs this.
 
 **Deliverables:**
-- `src/solver/fewest.ts`
-- tests
+- `src/solver/fewest/index.ts` (picks per shape), `bigcube.ts` (edge pairing, parity, two-phase finish), tests in `src/solver/fewest/*.test.ts`
 
 **Test case (Claude-driven):**
 - **Setup:** Phase 4.2 done.
-- **Action:** `node scripts/bench.mjs --mode fewest --shapes 4,5,2x3x4,megaminx --n 30`
+- **Action:** `npx tsx scripts/bench.ts --mode human|fewest --shapes cube-4,cube-5,cuboid-2x3x4,megaminx --n 30`
 - **Expected:** All solved, average length clearly below human mode.
 - **Pass signal:** Bench shows `solved 30/30` and `fewest/human ratio < 0.8`.
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Phase 4.1–4.2 tests still pass
-- [ ] Stage 3 bench still passes
+- [x] Test case passes with pass signal recorded below (Megaminx excepted, by Nik's decision)
+- [x] Phase 4.1–4.2 tests still pass
+- [x] Stage 3 bench still passes
 
 **Evidence:**
+- 2026-12-19 bench, 30 scrambles each, all solved. Human avg → fewest avg (ratio): cube-4 200.8 → 104.2 (0.52), cube-5 346.8 → 195.3 (0.56), cuboid-2x3x4 24.0 → 16.1 (0.67), megaminx 493.5 → 493.5 (1.0). Fewest ms avg/max: cube-4 1448/4165, cube-5 2768/4408, 2x3x4 284/405, megaminx 1063/2860.
+- vitest `src/solver`: 67/67.
 
 **Notes:**
+- Nik chose (2026-12-19) "better big cubes, Megaminx as is": Megaminx fewest returns the human solution with `note` set ("same as the human method") so the UI can say so. Same note on any shape where nothing shorter is found.
+- 4×4/5×5: human method's Centers stage, then greedy edge pairing with centre-preserving slice conjugates (parity algorithm as a kick when stuck), parity fix if the reduced 3×3 is unsolvable, then two-phase. Pairing has a 3 s budget; on failure, and on 6×6+ (pairing gets stuck on several wing orbits), it keeps the human solve and replaces only its last part with two-phase.
+- Cuboids: best of the human method over whole-puzzle rotations and one free first move, 400 ms budget.
+- `SolveResult.note` (optional) added to `src/solver/types.ts`.
 
 ---
 
 ## Phase 4.4: Solver worker
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** Both solvers run in a Web Worker behind one API: `solve(state, mode) → {moves, stages, optimal: bool}` with progress and cancel.
 
@@ -122,11 +127,14 @@ Every test in this stage can be run and its result read by Claude alone. Tools u
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] All solver tests pass
-- [ ] Committed: `feat(solver): fewest-moves mode + worker`
+- [x] Test case passes with pass signal recorded below
+- [x] All solver tests pass
+- [x] Committed (as `feat(solver): solver web worker + client with progress and cancel (Stage 4.4)`)
 
 **Evidence:**
+- 2026-12-19 `npx vitest run src/solver` exit 0 (67 tests); worker tests cover solve, errors, cancel (job rejects with AbortError, worker terminated, next solve starts a new worker) and a new solve cancelling the previous one.
+- Real browser check (Playwright + Vite dev): `SolverClient` solved a 3×3 scramble in the worker, 20 moves, solved.
 
 **Notes:**
+- Cancel terminates the worker (a synchronous solve can't be interrupted otherwise); tables are rebuilt on the next solve. `SolverClient.warm(spec)` builds tables ahead of time.
 

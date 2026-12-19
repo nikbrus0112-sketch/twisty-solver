@@ -46,8 +46,8 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 3.4 | [x] | 50/50 on 4x4/5x5/7x7/2x3x4/3x3x5/Megaminx; some all-half-turn cuboids still fail |
 | 4.1 | [x] | optimal 2x2/Pyraminx/Skewb, bench 100/100, see stage4.md |
 | 4.2 | [x] | 3x3 two-phase avg 20.1, max 22, see stage4.md |
-| 4.3 | [ ] | |
-| 4.4 | [ ] | |
+| 4.3 | [x] | 4x4 0.52, 5x5 0.56, 2x3x4 0.67 of human; Megaminx = human (Nik's call), see stage4.md |
+| 4.4 | [x] | worker + client, vitest 67/67, browser-checked |
 | 5.1 | [x] | playback unit tests 7/7 |
 | 5.2 | [x] | smoke: move list matches solver output |
 | 5.3 | [x] | smoke 5: both modes × 5 shapes solved |
@@ -56,7 +56,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 6.2 | [ ] | |
 | 6.3 | [ ] | |
 
-**Current phase:** 4.3, 5.3 (Stage 3 done)
+**Current phase:** 6.1 (Stages 1–5 done)
 **Waiting on human:** none
 
 ## Human checkpoints

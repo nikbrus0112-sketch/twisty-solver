@@ -20,6 +20,8 @@ export interface SolveResult {
   optimal: boolean;
   /** Wall-clock time spent solving. */
   ms: number;
+  /** Optional remark for the UI, e.g. fewest mode found nothing shorter than the human method. */
+  note?: string;
 }
 
 export interface SolveOptions {
