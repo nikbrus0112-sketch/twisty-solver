@@ -233,3 +233,23 @@ export function solveKociemba(p: Puzzle, s: State, opts: TwoPhaseOptions = {}): 
   );
   return moves.map((m) => rot.moveBack(m));
 }
+
+/** Is this 3×3×3 state solvable (right parities)? A wrongly reassembled or parity-broken state is not. */
+export function solvable3(p: Puzzle, s: State): boolean {
+  const t = tables(p);
+  const rot = puzzleRotations(p).find((r) => {
+    const rs = rotateState(s, r);
+    return t.centers.every((c) => rs[p.pieces[c].stickers[0]] === p.pieces[c].stickers[0]);
+  });
+  if (!rot) return false;
+  const rs = rotateState(s, rot);
+  const c = readOrbit(t.model, t.cornerO, rs);
+  const e = readOrbit(t.model, t.edgeO, rs);
+  const parity = (perm: Int32Array) => {
+    let x = 0;
+    for (let i = 0; i < perm.length; i++) for (let j = i + 1; j < perm.length; j++) if (perm[j] < perm[i]) x ^= 1;
+    return x;
+  };
+  const sum = (a: Int32Array) => a.reduce((x, y) => x + y, 0);
+  return parity(c.perm) === parity(e.perm) && sum(c.ori) % 3 === 0 && sum(e.ori) % 2 === 0;
+}
