@@ -44,8 +44,8 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 3.2 | [ ] | |
 | 3.3 | [ ] | |
 | 3.4 | [ ] | |
-| 4.1 | [ ] | |
-| 4.2 | [ ] | |
+| 4.1 | [x] | optimal 2x2/Pyraminx/Skewb, bench 100/100, see stage4.md |
+| 4.2 | [x] | 3x3 two-phase avg 20.1, max 22, see stage4.md |
 | 4.3 | [ ] | |
 | 4.4 | [ ] | |
 | 5.1 | [ ] | |
