@@ -43,7 +43,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 3.1 | [x] | stage plans, tests pass, see stage3.md |
 | 3.2 | [x] | macro library < 2 s per shape, see stage3.md |
 | 3.3 | [x] | 200/200 on 2x2/3x3/Pyraminx/Skewb, 3x3 avg 93 moves |
-| 3.4 | [x] | 50/50 on 4x4/5x5/7x7/2x3x4/3x3x5/Megaminx; some all-half-turn cuboids still fail |
+| 3.4 | [x] | 50/50 on 4x4/5x5/7x7/2x3x4/3x3x5/Megaminx; 3x4x5, 2x5x7 now solve; 4x5x6 slow, 4/5 |
 | 4.1 | [x] | optimal 2x2/Pyraminx/Skewb, bench 100/100, see stage4.md |
 | 4.2 | [x] | 3x3 two-phase avg 20.1, max 22, see stage4.md |
 | 4.3 | [x] | 4x4 0.52, 5x5 0.56, 2x3x4 0.67 of human; Megaminx = human (Nik's call), see stage4.md |
@@ -75,5 +75,6 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 |---|---|---|
 | 2026-12-18 | Plan created | — |
 | 2026-12-18 | Stages 2, 3 and 4 run as parallel threads after Stage 1; shared solver API stubbed in `src/solver/` and bench in `scripts/bench.ts`; Stage 4.3 waits for Stage 3 | Nik asked to split stages across threads |
+| 2026-12-19 | Big-cube human method relabeled into 3x3 stage names; all-half-turn cuboids (3x4x5 etc.) fixed | Stage 5 hands-on check |
 
 ## Tombstones

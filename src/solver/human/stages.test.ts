@@ -29,8 +29,15 @@ describe('stage plans', () => {
     ]);
   });
 
-  it('big cubes reduce: centers, edges, corners', () => {
-    expect(stagePlan(makeShape('cube-5')).map((s) => s.label)).toEqual(['Centers', 'Edges', 'Corners']);
+  it('big cubes: centers, then a 3x3 stage with edges first', () => {
+    expect(stagePlan(makeShape('cube-5')).map((s) => s.label)).toEqual([
+      'Centers',
+      'Cross',
+      'Middle edges',
+      'Last-layer edges',
+      'First-layer corners',
+      'Last-layer corners',
+    ]);
   });
 
   it('classifies pieces', () => {

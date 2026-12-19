@@ -143,5 +143,6 @@ Bench is `scripts/bench.ts` (already in repo) instead of `scripts/bench.mjs`. Me
 - `--shapes cube-7 --n 50` → 50/50, moves avg 824.2, ms avg 5797 (run alongside two other benches on 4 cores).
 
 **Notes:**
-Big-cube parity (wings, PLL-style) is handled by that same first-step parity fix, so there are no separate parity stages. Known gap: some cuboids whose faces all turn 180° and whose three sizes differ (e.g. 3×4×5, 2×5×7, 4×5×6) can dead-end and throw after 3 attempts; 2×2×3, 3×3×2, 2×3×3, 3×3×4, 2×3×4, 3×3×5, 2×2×4, 4×2×5, 2×5×3, 4×4×6 and 1×N×M floppies solve.
+Big-cube parity (wings, PLL-style) is handled by that same first-step parity fix, so there are no separate parity stages. Big cubes are labeled Centers, Cross, Middle edges, Last-layer edges, First-layer corners, Last-layer corners (edges-first 3x3 stage; each edge's wings are paired and placed together). Parity is fixed by the first move of the Centers stage, so there is no separate parity stage.
+- 2026-12-19 follow-up: cuboids whose faces all half-turn (e.g. 3×4×5, 2×5×7, 4×5×6) used to dead-end. Fix: on those, the solver first runs without the parity rule (it forces very long sequences there), uses a deeper IDA* fallback (`deep.ts`) and backs off by un-finishing recent pieces, retrying with a shuffled order. Bench: 3×4×5 10/10 (avg 4.1 s, max 12 s), 2×5×7 10/10 (avg 0.8 s), 4×5×6 4/5 (avg 15 s), and 2×2×3, 3×3×2, 2×3×3, 3×3×4, 1×2×3, 4×2×5 10/10. All catalog shapes unchanged at 100%. Remaining gap: big all-half-turn cuboids like 4×5×6 are slow and can still fail.
 

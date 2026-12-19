@@ -19,6 +19,9 @@ interface Side {
   depth: number;
 }
 
+/** True when the last meetInMiddle call explored everything reachable (so: impossible). */
+export let lastExhausted = false;
+
 export function meetInMiddle(
   an: Analysis,
   start: ArrayLike<number>,
@@ -29,6 +32,7 @@ export function meetInMiddle(
   /** [start, end) ranges of tracked entries that are interchangeable (twins): compared as sets. */
   groups: [number, number][] = [],
 ): Move[] | null {
+  lastExhausted = false;
   const K = start.length;
   const canon = (buf: Uint16Array, off: number) => {
     for (const [a, b] of groups) {
@@ -113,7 +117,10 @@ export function meetInMiddle(
   while (fwd.depth + bwd.depth < maxDepth) {
     const fs = fwd.frontier[1] - fwd.frontier[0];
     const bs = bwd.frontier[1] - bwd.frontier[0];
-    if (fs === 0 || bs === 0) return null;
+    if (fs === 0 || bs === 0) {
+      lastExhausted = true;
+      return null;
+    }
     const side = fs <= bs ? fwd : bwd;
     const other = side === fwd ? bwd : fwd;
     const isF = side === fwd;

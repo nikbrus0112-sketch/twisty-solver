@@ -79,17 +79,16 @@ export function stagePlan(p: Puzzle): StagePlan[] {
         const centerGroups = [0, 1, 2, 3, 4, 5].map((f) => centers.filter((i) => faceOf(i) === f));
         const edges = of(all, 'edge', 'wing');
         const h = x / 2 - 0.5;
+        // Then the 3x3 stage, edges first: each edge's wings are paired and placed together.
+        // Parity is already settled by the first move of the centers stage.
+        const corners = of(all, 'corner');
         plan = [
           { label: 'Centers', groups: centerGroups },
-          {
-            label: 'Edges',
-            groups: [
-              edges.filter((i) => y(i) < -h + EPS),
-              edges.filter((i) => Math.abs(y(i)) < h - EPS),
-              edges.filter((i) => y(i) > h - EPS),
-            ],
-          },
-          { label: 'Corners', groups: [of(all, 'corner').filter((i) => y(i) < 0), of(all, 'corner').filter((i) => y(i) > 0)] },
+          { label: 'Cross', groups: [edges.filter((i) => y(i) < -h + EPS)] },
+          { label: 'Middle edges', groups: [edges.filter((i) => Math.abs(y(i)) < h - EPS)] },
+          { label: 'Last-layer edges', groups: [edges.filter((i) => y(i) > h - EPS)] },
+          { label: 'First-layer corners', groups: [corners.filter((i) => y(i) < 0)] },
+          { label: 'Last-layer corners', groups: [corners.filter((i) => y(i) > 0)] },
         ];
       } else {
         // Cuboids: layer by layer along the height.

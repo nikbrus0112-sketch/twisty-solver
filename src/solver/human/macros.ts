@@ -6,7 +6,7 @@
  * moves they make so the solver can look up "something that carries position a to b".
  * Every commutator is an even permutation on every orbit, so macros never change parity.
  */
-import { invertMove, invertMoves, simplify } from '../../engine/state';
+import { invertMove, invertMoves, makeRng, simplify } from '../../engine/state';
 import type { Move, Puzzle } from '../../engine/types';
 import { analyze, type Analysis } from './pieces';
 
@@ -237,6 +237,68 @@ function buildLibrary(an: Analysis): MacroLibrary {
       frontier = next;
     }
     commutators(all, all.filter((x) => x.moves.length <= (M.length <= 12 ? 2 : 1)), 4);
+    powers();
+  }
+
+  /**
+   * Powers of random short words: if W moves one orbit in a 3-cycle and everything else
+   * in cycles of length 2 or 4, W^4 is a pure 3-cycle. Finds the few pure moves that
+   * half-turn-only cuboids allow, where commutators of short words come up empty.
+   */
+  function powers() {
+    const rng = makeRng(12345);
+    const cur = new Int32Array(n);
+    const pw = new Int32Array(n);
+    for (let trial = 0; trial < 20000; trial++) {
+      const len = 2 + Math.floor(rng() * 6);
+      const w: Move[] = [];
+      while (w.length < len) {
+        const m = M[Math.floor(rng() * M.length)];
+        if (w.length && w[w.length - 1].grip === m.grip) continue;
+        w.push(m);
+      }
+      const wp = permOf(an, w);
+      // Order of W.
+      let order = 1;
+      const seen = new Uint8Array(n);
+      for (let i = 0; i < n; i++) {
+        if (seen[i]) continue;
+        let l = 0;
+        for (let x = i; !seen[x]; x = wp[x]) {
+          seen[x] = 1;
+          l++;
+        }
+        order = lcm(order, l);
+      }
+      if (order > 60) continue;
+      for (let i = 0; i < n; i++) cur[i] = i;
+      for (let k = 1; k < order; k++) {
+        for (let i = 0; i < n; i++) pw[i] = wp[cur[i]];
+        cur.set(pw);
+        if (order % k !== 0 || k * len > 40) continue;
+        stamp++;
+        let nm = 0;
+        let np = 0;
+        let ok = true;
+        for (let x = 0; x < n && ok; x++) {
+          if (cur[x] === x) continue;
+          movedFrom[nm] = x;
+          movedTo[nm] = cur[x];
+          nm++;
+          const pc = pieceOf[x];
+          if (pieceMark[pc] !== stamp) {
+            pieceMark[pc] = stamp;
+            if (++np > 4) ok = false;
+          }
+        }
+        if (!ok || nm === 0) continue;
+        const moves: Move[] = [];
+        for (let r = 0; r < k; r++) moves.push(...w);
+        const sm = simplify(p, moves);
+        addMacro(movedFrom.slice(0, nm), movedTo.slice(0, nm), np, sm);
+        addMacro(movedTo.slice(0, nm), movedFrom.slice(0, nm), np, invertMoves(p, sm));
+      }
+    }
   }
 
   /**
@@ -368,4 +430,9 @@ function hashPerm(perm: Int32Array): string {
     h2 ^= h2 >>> 13;
   }
   return `${h1 >>> 0}:${h2 >>> 0}`;
+}
+
+function lcm(a: number, b: number): number {
+  const g = (x: number, y: number): number => (y ? g(y, x % y) : x);
+  return (a / g(a, b)) * b;
 }

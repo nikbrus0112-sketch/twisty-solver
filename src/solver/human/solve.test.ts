@@ -14,6 +14,8 @@ const CASES: [string, number][] = [
   ['cuboid-3x3x5', 5],
   ['cuboid-2x2x3', 5],
   ['cuboid-1x2x3', 5],
+  ['cuboid-3x4x5', 2],
+  ['cuboid-2x5x7', 2],
 ];
 
 describe('solveHuman', () => {
