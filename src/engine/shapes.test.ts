@@ -30,7 +30,7 @@ describe('shapes', () => {
     expect(q.grips[q.gripByName.get('F')!].order).toBe(4);
     expect(q.grips[q.gripByName.get('R')!].order).toBe(2);
   });
-  it.each(['cube-0', 'cube-11', 'cuboid-0x3x3', 'cuboid-1x1x1', 'cube-2.5', 'hexagon'])('rejects %s', (spec) => {
+  it.each(['cube-0', 'cube-101', 'cuboid-0x3x3', 'cuboid-1x1x1', 'cube-2.5', 'hexagon'])('rejects %s', (spec) => {
     expect(() => makeShape(spec)).toThrow();
   });
   it('pyraminx U/L/R/B turn tip + middle layer, u/l/r/b the tip only', () => {

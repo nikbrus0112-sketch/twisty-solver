@@ -39,19 +39,52 @@ export function gripPerm(p: Puzzle, grip: number, amount: number): Int32Array {
   return table[grip][((amount % g.order) + g.order) % g.order];
 }
 
+const sparseCache = new WeakMap<Puzzle, (Int32Array | null)[][]>();
+
+/**
+ * Sparse form of grip g turned `amount` steps: positions grip.src[k] go to the returned dst[k].
+ * Only the moved positions are touched, so a slice turn on a 100×100×100 costs 400 writes, not 60,000.
+ */
+export function gripDst(p: Puzzle, grip: number, amount: number): Int32Array {
+  let table = sparseCache.get(p);
+  if (!table) {
+    table = p.grips.map(() => []);
+    sparseCache.set(p, table);
+  }
+  const g = p.grips[grip];
+  const a = ((amount % g.order) + g.order) % g.order;
+  const row = table[grip];
+  let d = row[a];
+  if (!d) {
+    // Index of each moved position inside src, to follow the cycle a steps.
+    const at = new Map<number, number>();
+    g.src.forEach((pos, k) => at.set(pos, k));
+    d = new Int32Array(g.src.length);
+    for (let k = 0; k < d.length; k++) {
+      let k2 = k;
+      for (let step = 0; step < a; step++) k2 = at.get(g.dst[k2])!;
+      d[k] = g.src[k2];
+    }
+    row[a] = d;
+  }
+  return d;
+}
+
 /** Apply one move, returning a new state. */
 export function applyMove(p: Puzzle, s: State, m: Move): State {
-  const perm = gripPerm(p, m.grip, m.amount);
-  const out = new Uint16Array(s.length);
-  for (let i = 0; i < s.length; i++) out[perm[i]] = s[i];
+  const out = s.slice() as State;
+  const src = p.grips[m.grip].src;
+  const dst = gripDst(p, m.grip, m.amount);
+  for (let k = 0; k < src.length; k++) out[dst[k]] = s[src[k]];
   return out;
 }
 
-/** Apply one move in place on `s`, using `tmp` (same length) as scratch. Returns s. */
+/** Apply one move in place on `s`, using `tmp` (at least as long as the moved set; the state length always works) as scratch. Returns s. */
 export function applyMoveInPlace(p: Puzzle, s: State, m: Move, tmp: State): State {
-  const perm = gripPerm(p, m.grip, m.amount);
-  for (let i = 0; i < s.length; i++) tmp[perm[i]] = s[i];
-  s.set(tmp);
+  const src = p.grips[m.grip].src;
+  const dst = gripDst(p, m.grip, m.amount);
+  for (let k = 0; k < src.length; k++) tmp[k] = s[src[k]];
+  for (let k = 0; k < src.length; k++) s[dst[k]] = tmp[k];
   return s;
 }
 

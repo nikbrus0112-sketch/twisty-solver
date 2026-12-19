@@ -5,7 +5,9 @@ import { outward } from './util';
 export const CUBE_PALETTE = ['#ffffff', '#ffd500', '#009b48', '#0046ad', '#b71234', '#ff5800'];
 // face index: 0 U, 1 D, 2 F, 3 B, 4 R, 5 L
 
-export const MAX_CUBE_SIZE = 10;
+export const MAX_CUBE_SIZE = 100;
+/** Above this size the fast grid builder is used (the generic one is too slow). */
+export const FAST_BUILD_ABOVE = 10;
 
 /** NxNxN cube. */
 export function makeCube(n: number): PuzzleDef {

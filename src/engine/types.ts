@@ -63,6 +63,9 @@ export interface Grip extends GripDef {
   pieces: number[];
   /** perm[i] = position sticker at position i goes to after one turn (identity outside grip). */
   perm: Int32Array;
+  /** Sparse form of `perm`: the positions this grip moves, and where each goes (dst[k] = perm[src[k]]). */
+  src: Int32Array;
+  dst: Int32Array;
 }
 
 export interface Puzzle {

@@ -93,7 +93,9 @@ export function buildPuzzle(def: PuzzleDef): Puzzle {
         if (!sel.some((s) => s.id === sid)) throw new Error(`${def.id}: grip ${g.name} splits piece ${pid}`);
       }
     }
-    return { ...g, index, stickers: sel.map((s) => s.id), pieces: pieceSet, perm };
+    const src = Int32Array.from(sel, (s) => s.id);
+    const dst = src.map((i) => perm[i]);
+    return { ...g, index, stickers: sel.map((s) => s.id), pieces: pieceSet, perm, src, dst };
   });
 
   const gripByName = new Map<string, number>();
@@ -108,7 +110,7 @@ export function buildPuzzle(def: PuzzleDef): Puzzle {
   return { def, stickers, pieces, grips, gripByName, faceStickers, cuts };
 }
 
-function collectCuts(def: PuzzleDef): { normal: Vec3; offset: number }[] {
+export function collectCuts(def: PuzzleDef): { normal: Vec3; offset: number }[] {
   const cuts: { normal: Vec3; offset: number }[] = [];
   const add = (normal: Vec3, offset: number) => {
     if (!Number.isFinite(offset)) return;
