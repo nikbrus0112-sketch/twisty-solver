@@ -323,7 +323,8 @@ export function tables(n: number): Tables {
   const cycles = (): Macro[] => {
     if (cyclesMemo) return cyclesMemo;
     const out: Macro[] = [];
-    const allIdx = Array.from({ length: size }, (_, i) => i);
+    const mark = new Int32Array(size);
+    let stamp = 0;
     for (let a = 0; a < 3; a++) {
       for (let x = 1; x < n - 1; x++) {
         if (odd && x === mid) continue;
@@ -337,15 +338,21 @@ export function tables(n: number): Tables {
               const from: number[] = [];
               const to: number[] = [];
               let pure = true;
-              for (const i of allIdx) {
-                const d = follow(i, moves);
-                if (d === i) continue;
-                if (slotOf[i] < 0) {
-                  pure = false;
-                  break;
+              // Only stickers of the three turned layers can move.
+              stamp++;
+              for (const L of [S, X, Y]) {
+                const ids = layerIds[Math.floor(L / 4)];
+                for (let k = 0; k < ids.length && pure; k++) {
+                  const i = ids[k];
+                  if (mark[i] === stamp) continue;
+                  mark[i] = stamp;
+                  const d = follow(i, moves);
+                  if (d === i) continue;
+                  if (slotOf[i] < 0 || from.length === 6) pure = false;
+                  from.push(i);
+                  to.push(d);
                 }
-                from.push(i);
-                to.push(d);
+                if (!pure) break;
               }
               if (!pure || from.length !== 6) continue;
               const key = from.map((f, i) => `${f}>${to[i]}`).join(',');
@@ -949,8 +956,9 @@ function pairEdges(t: Tables, col: Uint8Array, applyAll: (ms: Mv[]) => void, che
       }
       // (keep the best over all one-turn setups)
     }
-    if (!best) {
-      // Two-turn setups: take the first frame that gains anything (this is the slow case).
+    if (!best && n <= 5) {
+      // Two-turn setups: take the first frame that gains anything (this is the slow case; on 6×6 and up
+      // the wing 3-cycle finish below is quicker).
       for (let a = 0; a < setupMaps.length && !best; a++) {
         applyMap(key, tmp, setupMaps[a]);
         for (let b2 = 0; b2 < setupMaps.length && !best; b2++) {
@@ -1096,6 +1104,19 @@ function finishWings(t: Tables, col: Uint8Array, T: Uint8Array, applyAll: (ms: M
     }
     return { M, w: Int32Array.from(w) };
   });
+  // Cycles by the wings they move into (first sticker in slot order).
+  const byDst = new Map<number, number[]>();
+  cyc.forEach(({ w }, ci) => {
+    for (let k = 0; k < w.length; k += 4) {
+      const d = Math.min(w[k + 2], w[k + 3]);
+      if (!byDst.has(d)) byDst.set(d, []);
+      byDst.get(d)!.push(ci);
+    }
+  });
+  const firsts: number[] = [];
+  for (const sl of t.slots) for (let i = 0; i < sl.length; i += 2) firsts.push(Math.min(sl[i], sl[i + 1]));
+  const cmark = new Int32Array(cyc.length);
+  let cstamp = 0;
   for (let guard = 0; wrongWings() > 0 && guard < 400; guard++) {
     if ((guard & 3) === 0) check();
     let best: { ratio: number; moves: Mv[] } | null = null;
@@ -1118,7 +1139,20 @@ function finishWings(t: Tables, col: Uint8Array, T: Uint8Array, applyAll: (ms: M
         for (const i of t.wingStickers) tf[i] = tc[su.length ? setupBack(t, su, i) : i];
         const cost = 2 * su.length + 8;
         if (best && 3 / cost <= best.ratio) continue;
-        for (const { M, w } of cyc) {
+        // Only a cycle moving a wing into a wrong position can gain.
+        cstamp++;
+        const cand: number[] = [];
+        for (const a of firsts) {
+          const b = partner[a];
+          if (work[a] === tf[a] && work[b] === tf[b]) continue;
+          for (const ci of byDst.get(a) ?? []) {
+            if (cmark[ci] === cstamp) continue;
+            cmark[ci] = cstamp;
+            cand.push(ci);
+          }
+        }
+        for (const ci of cand) {
+          const { M, w } = cyc[ci];
           let gain = 0;
           for (let k = 0; k < w.length; k += 4) {
             const ta = tf[w[k + 2]];
