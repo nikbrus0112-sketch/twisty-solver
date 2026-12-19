@@ -1,5 +1,6 @@
 // Headless smoke test for the viewer (plan/stage2.md, phases 2.1–2.3).
-// Usage: npm run build && node scripts/smoke.mjs [2.1|2.2|2.3 ...]   (default: all)
+// Usage: npm run build && node scripts/smoke.mjs [2.1|2.2|2.3|5 ...]   (default: all)
+// Stage 5 options: SHAPES=cube-3,pyraminx MODES=human,fewest node scripts/smoke.mjs 5
 // Serves dist/ on a local port, drives it with Playwright's Chromium, saves screenshots
 // to scripts/out/, and exits 1 on any failure.
 import { createServer } from 'node:http';
@@ -14,7 +15,7 @@ const { chromium } = require('playwright');
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, '..', 'dist');
 const out = join(here, 'out');
-const phases = process.argv.slice(2).length ? process.argv.slice(2) : ['2.1', '2.2', '2.3'];
+const phases = process.argv.slice(2).length ? process.argv.slice(2) : ['2.1', '2.2', '2.3', '5'];
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const server = createServer(async (req, res) => {
@@ -192,6 +193,81 @@ if (phases.includes('2.3')) {
 }
 
 check(consoleErrors.length === 0, `console errors: ${consoleErrors.length}${consoleErrors.length ? ' ' + consoleErrors.join(' | ') : ''}`);
+if (phases.includes('5')) {
+  // Stage 5: solve + playback. SHAPES and MODES can be narrowed with env vars.
+  console.log('--- 5 solve + playback');
+  const shapes = (process.env.SHAPES ?? 'cube-3,cube-5,pyraminx,megaminx,cuboid-2x3x4').split(',');
+  const modes = (process.env.MODES ?? 'human,fewest').split(',');
+  for (const mode of modes) {
+    for (const spec of shapes) {
+      await page.evaluate((s) => window.__app.setShape(s), spec);
+      await page.click('#scramble');
+      await page.click(`#mode-${mode}`);
+      // Instant: tick the live box off so the solve jumps to the end.
+      if (await page.isChecked('#solve-live')) await page.click('#solve-live');
+      await page.click('#solve');
+      const res = await page
+        .waitForFunction(() => {
+          const a = window.__app;
+          const err = document.querySelector('#solve-error').textContent;
+          if (err) return { err };
+          if (a.playback && !a.solvePanel.el.querySelector('#solve').dataset.busy && a.playback.done) return { ok: true };
+          return null;
+        }, null, { timeout: 120000 })
+        .then((h) => h.jsonValue())
+        .catch((e) => ({ err: String(e).slice(0, 200) }));
+      if (res.err) {
+        check(false, `${mode} ${spec}: ${res.err}`);
+        continue;
+      }
+      const info = await page.evaluate(() => {
+        const a = window.__app;
+        return {
+          solved: a.isSolved(),
+          listed: document.querySelectorAll('#move-list .mv').length,
+          moves: a.lastSolve.moves.length,
+          stages: document.querySelectorAll('#move-list .stage-title').length,
+          mesh: a.meshMatchesState(),
+        };
+      });
+      check(info.solved && info.mesh && info.listed === info.moves && info.stages >= 1,
+        `${mode} ${spec}: solved=${info.solved} moves=${info.moves} listed=${info.listed} stages=${info.stages}`);
+    }
+  }
+  // Live playback with transport: 3x3, fast speed, pause, step back 3, resume.
+  const live = modes.includes('human') ? 'human' : modes[0];
+  await page.evaluate(() => window.__app.setShape('cube-3'));
+  await page.click('#scramble');
+  await page.click(`#mode-${live}`);
+  if (!(await page.isChecked('#solve-live'))) await page.click('#solve-live');
+  await page.evaluate(() => {
+    const el = document.querySelector('#speed');
+    el.value = '8'; // 12x
+    el.dispatchEvent(new Event('input'));
+  });
+  await page.click('#solve');
+  await page.waitForFunction(() => window.__app.playback && window.__app.playback.index >= 6, null, { timeout: 60000 });
+  await page.click('#pb-play'); // pause
+  const paused = await page.evaluate(() => window.__app.playback.index);
+  for (let k = 0; k < 3; k++) {
+    await page.click('#pb-back');
+    await page.waitForFunction(() => !window.__app.busy);
+  }
+  const afterBack = await page.evaluate(() => ({ i: window.__app.playback.index, mesh: window.__app.meshMatchesState() }));
+  check(afterBack.i === paused - 3 && afterBack.mesh, `pause at ${paused}, back 3 -> ${afterBack.i}, mesh/state match`);
+  await shot('5-live-paused');
+  await page.click('#pb-play');
+  await page.waitForFunction(() => window.__app.playback.done && !window.__app.playback.playing, null, { timeout: 120000 });
+  const fin = await page.evaluate(() => ({ solved: window.__app.isSolved(), text: document.querySelector('#stage-now').textContent }));
+  check(fin.solved && fin.text === 'Solved!', `live playback finished solved (${fin.text})`);
+  // Turning by hand drops the solution.
+  await page.click('#pb-start');
+  await page.keyboard.press('r');
+  await page.waitForFunction(() => !window.__app.busy);
+  const dropped = await page.evaluate(() => window.__app.playback === null && document.querySelector('#solve-stale').textContent.length > 0);
+  check(dropped, 'hand turn drops the solution');
+}
+
 await browser.close();
 server.close();
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');

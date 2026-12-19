@@ -1,5 +1,5 @@
 // App entry: wires the engine, the 3D view, input and the side panel.
-// Owned by Stage 2 (plan/stage2.md).
+// Owned by Stage 2 (plan/stage2.md); Stage 5 added solve + playback wiring.
 import './ui/styles.css';
 import {
   type Move,
@@ -18,6 +18,10 @@ import { Animator } from './view/animator';
 import { attachInput } from './view/input';
 import { createRenderer } from './view/renderer';
 import { createPanel } from './ui/panel';
+import { createSolvePanel } from './ui/solvePanel';
+import { Playback, type PlaybackDriver } from './view/playback';
+import { SolverClient, type SolveJob } from './solver/client';
+import type { SolveMode } from './solver/types';
 
 const root = document.querySelector<HTMLElement>('#app')!;
 const viewport = document.createElement('div');
@@ -38,22 +42,131 @@ const panel = createPanel(root, {
   pickShape: (spec) => setShape(spec),
   scramble: doScramble,
   reset: doReset,
-  playText: (text) => queue(parseMoves(app.puzzle, text)),
-  turn: (m) => queue([m]),
+  playText: (text) => userTurns(parseMoves(app.puzzle, text)),
+  turn: (m) => userTurns([m]),
 });
 root.appendChild(viewport);
 const view = createRenderer(viewport);
 view.onFrame((now) => animator.tick(now));
 
+let commits = 0;
 animator.onCommit = (m) => {
+  commits++;
   app.state = applyMove(app.puzzle, app.state, m);
-  app.moveCount++;
+  if (!playback) app.moveCount++;
   view.current!.setColors(app.state);
   refreshStatus();
 };
 
 function queue(moves: Move[]) {
   animator.enqueue(moves);
+}
+
+/** Turns the person makes by hand: they invalidate any solution being shown. */
+function userTurns(moves: Move[]) {
+  if (moves.length === 0) return;
+  dropSolution('You turned the puzzle, so this solution no longer applies. Press Solve again.');
+  queue(moves);
+}
+
+// ---- solving and playback (Stage 5) ------------------------------------------------
+
+const solver = new SolverClient();
+let solveJob: SolveJob | null = null;
+let playback: Playback | null = null;
+
+const driver: PlaybackDriver = {
+  animate(move) {
+    const before = commits;
+    animator.enqueue(move);
+    return animator.whenIdle().then(() => commits > before);
+  },
+  stop: () => animator.clear(),
+  show(s) {
+    app.state = s;
+    view.current!.setColors(s);
+    refreshStatus();
+  },
+  setSpeed(speed) {
+    animator.speed = speed;
+  },
+};
+
+const solvePanel = createSolvePanel({
+  solve: (mode) => startSolve(mode),
+  cancel: () => cancelSolve(),
+  togglePlay: () => {
+    if (!playback) return;
+    if (playback.playing) playback.pause();
+    else void playback.play();
+  },
+  stepBack: () => void playback?.stepBack(),
+  stepForward: () => void playback?.stepForward(),
+  seek: (i) => playback?.seek(i),
+  setSpeed: (speed) => {
+    animator.speed = speed;
+    playback?.setSpeed(speed);
+  },
+  setLive: () => {},
+});
+animator.speed = solvePanel.speed;
+panel.addSection('Solve', solvePanel.el);
+
+function cancelSolve() {
+  solveJob?.cancel();
+  solveJob = null;
+  solvePanel.setBusy(false);
+}
+
+/** Forget the current solution (and any solve in progress). */
+function dropSolution(staleNote?: string) {
+  if (solveJob) cancelSolve();
+  if (!playback) return;
+  playback.detach();
+  playback = null;
+  app.inputEnabled = true;
+  if (staleNote) {
+    solvePanel.setStale(staleNote);
+    solvePanel.setPosition(0, false, undefined);
+  } else {
+    solvePanel.setResult(null, null);
+  }
+}
+
+async function startSolve(mode: SolveMode) {
+  dropSolution();
+  solvePanel.setResult(null, null);
+  animator.finish();
+  const puzzle = app.puzzle;
+  const start = app.state.slice() as State;
+  solvePanel.setBusy(true, mode === 'human' ? 'Working out a human-style solution…' : 'Searching for a short solution…');
+  const job = solver.solve(app.spec, start, mode, (f, note) =>
+    solvePanel.setBusy(true, `${note ?? 'Searching'}… ${Math.round(f * 100)}%`),
+  );
+  solveJob = job;
+  try {
+    const result = await job.promise;
+    if (solveJob !== job || puzzle !== app.puzzle) return;
+    solveJob = null;
+    solvePanel.setBusy(false);
+    playback = new Playback(puzzle, start, result.moves, result.stages, driver, {
+      onChange: (pb) => {
+        if (pb !== playback) return;
+        solvePanel.setPosition(pb.index, pb.playing, pb.currentStage?.label);
+      },
+    });
+    playback.setSpeed(solvePanel.speed);
+    solvePanel.setResult(puzzle, result);
+    solvePanel.setPosition(0, false, playback.currentStage?.label);
+    window.__app.lastSolve = result;
+    if (solvePanel.live) void playback.play();
+    else playback.seek(result.moves.length);
+  } catch (err) {
+    if (solveJob !== job) return;
+    solveJob = null;
+    solvePanel.setBusy(false);
+    if ((err as Error).name !== 'AbortError') solvePanel.setError((err as Error).message);
+  }
 }
 
 function refreshStatus() {
@@ -63,6 +176,7 @@ function refreshStatus() {
 
 function setShape(spec: string) {
   const puzzle = makeShape(spec); // throws a readable error on bad input; old puzzle stays
+  dropSolution();
   app.spec = puzzle.def.id;
   app.puzzle = puzzle;
   app.state = solvedState(puzzle);
@@ -77,6 +191,7 @@ function setShape(spec: string) {
 }
 
 function doScramble() {
+  dropSolution();
   animator.clear();
   const moves = scramble(app.puzzle);
   let s = solvedState(app.puzzle);
@@ -89,6 +204,7 @@ function doScramble() {
 }
 
 function doReset() {
+  dropSolution();
   animator.clear();
   app.state = solvedState(app.puzzle);
   app.moveCount = 0;
@@ -104,7 +220,7 @@ attachInput(view, {
   get inputEnabled() {
     return app.inputEnabled;
   },
-  turn: (m) => queue([m]),
+  turn: (m) => userTurns([m]),
 });
 
 setShape(app.spec);
@@ -130,6 +246,12 @@ const handle = {
   scramble: doScramble,
   reset: doReset,
   queue,
+  solve: startSolve,
+  get playback() {
+    return playback;
+  },
+  solvePanel,
+  lastSolve: null as import('./solver/types').SolveResult | null,
   setInputEnabled(on: boolean) {
     app.inputEnabled = on;
   },
