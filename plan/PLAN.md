@@ -51,7 +51,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 5.1 | [x] | playback unit tests 7/7 |
 | 5.2 | [x] | smoke: move list matches solver output |
 | 5.3 | [x] | smoke 5: both modes × 5 shapes solved |
-| 5.4 | [~] | waiting on Nik |
+| 5.4 | [x] | checked on Nik's Mac via Remote Control; 4 issues fixed |
 | 6.1 | [ ] | |
 | 6.2 | [ ] | |
 | 6.3 | [ ] | |
@@ -61,7 +61,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Human checkpoints
 - Phase 2.4: Nik runs `npm run dev`, tries each shape + a custom size, turns and scrambles → reports anything that looks or feels wrong
-- Phase 5.4: Nik scrambles several shapes, solves in both modes at several speeds → reports whether playback is clear and smooth
+- Phase 5.4: Nik scrambles several shapes, solves in both modes at several speeds → reports whether playback is clear and smooth (Nik prefers Claude does these checks itself over Remote Control on his Mac)
 - Phase 6.3: Nik clones the repo fresh and follows the README → reports it ran first try
 
 ## Conventions

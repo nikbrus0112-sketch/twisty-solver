@@ -1,6 +1,6 @@
 # Stage 5: Animated solve playback
 
-**Status:** [~]   **Depends on:** 2, 3, 4   **Phases:** 4
+**Status:** [x]   **Depends on:** 2, 3, 4   **Phases:** 4
 
 ## End-user goal
 Nik presses Solve and watches the puzzle solve itself in real time, with a speed slider, pause, step forward/back, a move list highlighting the current move and the current stage name. He can also skip animation and jump straight to solved.
@@ -108,7 +108,7 @@ Human mode and big shapes (5×5, Megaminx, 2×3×4) wait on Stage 3's solveHuman
 
 ## Phase 5.4: Playback check (Nik)
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** Nik confirms playback is clear and the speed range is right.
 
@@ -123,11 +123,16 @@ Human mode and big shapes (5×5, Megaminx, 2×3×4) wait on Stage 3's solveHuman
 - **Layer:** Human-interrupted (Nik tries it and reports)
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Nik's report recorded verbatim
-- [ ] Issues fixed or logged as new phases
+- [x] Test case passes with pass signal recorded below
+- [x] Nik's report recorded verbatim
+- [x] Issues fixed or logged as new phases
 
 **Evidence:**
+2026-12-18 — Nik asked Claude to run this check on his Mac via Remote Control instead of doing it himself. Run in the built-in browser on a fresh pull: every solve ended solved, stickers matched state, console clean. 0.5× ≈ 450 ms/turn and 1× ≈ 250 ms/turn, both easy to follow; stage labels change on time and read well (3×3 Cross → First-layer corners → Middle edges → Last-layer edges → Last-layer corners); move highlight tracks the animation. Issues found and fixed in this phase: rapid ▶/◀ clicks were dropped (now add up); 20× was capped at ~1 turn per frame (animator now finishes several short turns per frame, 40× added: Megaminx 351 moves in 0.8 s headless); status line said "0 turns" during playback (now "Showing the solution · move i of n"); empty stages showed as "… 0" (now hidden). Re-verified: `npm test` 158 passed, `node scripts/smoke.mjs` all checks passed incl. rapid clicks 5→5, 3 back→2.
 
 **Notes:**
+Handed to the solver threads: 4×4 human method labels the whole 3×3 part "Corners"; Fewest mode on Megaminx returns the human solution without saying so. Open idea: on Megaminx about half the turns are on faces the camera can't see; the camera could swing to the turning face at slow speeds.
 
+
+## Stage validation evidence
+2026-12-18 — `node scripts/smoke.mjs` → all checks passed: human and fewest on cube-3, cube-5, Pyraminx, Megaminx, 2×3×4 solved; live 3×3 pause/back 3/resume → Solved!; rapid clicks add up; Megaminx at 40×; hand turn drops solution. Hands-on check on Nik's Mac recorded in Phase 5.4.

@@ -260,6 +260,44 @@ if (phases.includes('5')) {
   await page.waitForFunction(() => window.__app.playback.done && !window.__app.playback.playing, null, { timeout: 120000 });
   const fin = await page.evaluate(() => ({ solved: window.__app.isSolved(), text: document.querySelector('#stage-now').textContent }));
   check(fin.solved && fin.text === 'Solved!', `live playback finished solved (${fin.text})`);
+  // Rapid step clicks add up (5 forward, 3 back) at 1x.
+  await page.evaluate(() => {
+    const el = document.querySelector('#speed');
+    el.value = '2'; // 1x
+    el.dispatchEvent(new Event('input'));
+  });
+  await page.click('#pb-start');
+  for (let k = 0; k < 5; k++) await page.click('#pb-fwd', { delay: 0 });
+  await page.waitForFunction(() => !window.__app.busy && !window.__app.playback.playing, null, { timeout: 20000 });
+  await page.waitForTimeout(300);
+  const fwd5 = await page.evaluate(() => window.__app.playback.index);
+  for (let k = 0; k < 3; k++) await page.click('#pb-back', { delay: 0 });
+  await page.waitForTimeout(300);
+  await page.waitForFunction(() => !window.__app.busy, null, { timeout: 20000 });
+  const back3 = await page.evaluate(() => ({ i: window.__app.playback.index, mesh: window.__app.meshMatchesState(), status: document.querySelector('#status').textContent }));
+  check(fwd5 === 5 && back3.i === 2 && back3.mesh, `rapid clicks: 5 forward -> ${fwd5}, 3 back -> ${back3.i}`);
+  check(back3.status.includes('move 2 of'), `status during playback: "${back3.status}"`);
+  // 40x on Megaminx human solve should take well under 15 s.
+  await page.evaluate(() => window.__app.setShape('megaminx'));
+  await page.click('#scramble');
+  await page.click('#mode-human');
+  await page.evaluate(() => {
+    const el = document.querySelector('#speed');
+    el.value = '10'; // 40x
+    el.dispatchEvent(new Event('input'));
+  });
+  await page.click('#solve');
+  await page.waitForFunction(() => window.__app.playback && window.__app.playback.playing, null, { timeout: 60000 });
+  const t0 = Date.now();
+  await page.waitForFunction(() => window.__app.playback.done && !window.__app.playback.playing, null, { timeout: 120000 });
+  const secs = (Date.now() - t0) / 1000;
+  const megaN = await page.evaluate(() => window.__app.playback.moves.length);
+  const megaOk = await page.evaluate(() => window.__app.isSolved() && window.__app.meshMatchesState());
+  check(megaOk && secs < 15, `megaminx ${megaN} moves at 40x in ${secs.toFixed(1)} s, solved`);
+  await page.evaluate(() => window.__app.setShape('cube-3'));
+  await page.click('#scramble');
+  await page.click('#solve');
+  await page.waitForFunction(() => window.__app.playback, null, { timeout: 60000 });
   // Turning by hand drops the solution.
   await page.click('#pb-start');
   await page.keyboard.press('r');

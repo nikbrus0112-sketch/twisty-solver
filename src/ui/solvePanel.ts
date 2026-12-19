@@ -176,7 +176,8 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
       else if (r.mode === 'fewest') summary.append(' ', h('span', { className: 'badge dim', title: 'Short, but not proven shortest' }, 'Best found'));
       list.replaceChildren();
       moveEls = [];
-      const stages = r.stages.length ? r.stages : [{ label: 'Solution', start: 0, end: total }];
+      const nonEmpty = r.stages.filter((st) => st.end > st.start);
+      const stages = nonEmpty.length ? nonEmpty : [{ label: 'Solution', start: 0, end: total }];
       if (total === 0) list.append(h('div', { className: 'muted small' }, 'Already solved.'));
       for (const st of stages) {
         const group = h('div', { className: 'stage' });

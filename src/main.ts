@@ -54,6 +54,7 @@ animator.onCommit = (m) => {
   commits++;
   app.state = applyMove(app.puzzle, app.state, m);
   if (!playback) app.moveCount++;
+  settleTurnWaiters(false);
   view.current!.setColors(app.state);
   refreshStatus();
 };
@@ -75,13 +76,28 @@ const solver = new SolverClient();
 let solveJob: SolveJob | null = null;
 let playback: Playback | null = null;
 
+/** Promises for queued playback turns, resolved when that turn commits (false if cleared). */
+let turnWaiters: { at: number; resolve: (ok: boolean) => void }[] = [];
+function settleTurnWaiters(all: boolean) {
+  const keep: typeof turnWaiters = [];
+  for (const w of turnWaiters) {
+    if (all) w.resolve(false);
+    else if (commits >= w.at) w.resolve(true);
+    else keep.push(w);
+  }
+  turnWaiters = keep;
+}
+
 const driver: PlaybackDriver = {
   animate(move) {
-    const before = commits;
     animator.enqueue(move);
-    return animator.whenIdle().then(() => commits > before);
+    const at = commits + animator.pending;
+    return new Promise<boolean>((resolve) => turnWaiters.push({ at, resolve }));
   },
-  stop: () => animator.clear(),
+  stop: () => {
+    animator.clear();
+    settleTurnWaiters(true);
+  },
   show(s) {
     app.state = s;
     view.current!.setColors(s);
@@ -124,6 +140,7 @@ function dropSolution(staleNote?: string) {
   if (!playback) return;
   playback.detach();
   playback = null;
+  animator.steady = false;
   app.inputEnabled = true;
   if (staleNote) {
     solvePanel.setStale(staleNote);
@@ -152,10 +169,12 @@ async function startSolve(mode: SolveMode) {
     playback = new Playback(puzzle, start, result.moves, result.stages, driver, {
       onChange: (pb) => {
         if (pb !== playback) return;
+        refreshStatus();
         solvePanel.setPosition(pb.index, pb.playing, pb.currentStage?.label);
       },
     });
     playback.setSpeed(solvePanel.speed);
+    animator.steady = true;
     solvePanel.setResult(puzzle, result);
     solvePanel.setPosition(0, false, playback.currentStage?.label);
     window.__app.lastSolve = result;
@@ -171,6 +190,10 @@ async function startSolve(mode: SolveMode) {
 
 function refreshStatus() {
   const solved = isSolved(app.puzzle, app.state);
+  if (playback && !solved) {
+    panel.setStatus(`Showing the solution · move ${playback.index} of ${playback.moves.length}`, false);
+    return;
+  }
   panel.setStatus(solved ? 'Solved' : `Not solved · ${app.moveCount} turn${app.moveCount === 1 ? '' : 's'}`, solved);
 }
 
@@ -235,6 +258,7 @@ const handle = {
   },
   set state(s: State) {
     animator.clear();
+    settleTurnWaiters(true);
     app.state = s;
     view.current!.setColors(s);
     refreshStatus();

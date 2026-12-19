@@ -36,6 +36,8 @@ export class Animator {
 
   /** Speed multiplier: 2 = twice as fast. Infinity = no animation. */
   speed = 1;
+  /** When false, a long queue speeds turns up (for hand turning); solve playback sets true to keep speed exact. */
+  steady = false;
   /** Called when a move finishes animating; apply it to the state and recolor here. */
   onCommit: (move: Move) => void = () => {};
   /** Called when the queue becomes empty. */
@@ -93,20 +95,20 @@ export class Animator {
   /** Advance the animation; call once per frame. */
   tick(now: number): void {
     if (!this.puzzle || !this.obj) return;
+    // Start time for the next turn: the end of the previous one when it finished during this
+    // frame, so several short turns can complete in one frame instead of one per frame.
+    let startAt = now;
     for (let guard = 0; guard < 10000; guard++) {
       if (!this.running) {
         const move = this.queue.shift();
         if (!move) break;
-        this.begin(move, now);
+        this.begin(move, startAt);
       }
       const r = this.running!;
       const t = r.duration <= 0 ? 1 : (now - r.start) / r.duration;
       if (t >= 1) {
         this.complete();
-        if (r.duration > 0) {
-          // Leftover time starts the next move this frame.
-          now = r.start + r.duration;
-        }
+        startAt = r.duration > 0 ? Math.min(now, r.start + r.duration) : now;
         continue;
       }
       const e = t * t * (3 - 2 * t);
@@ -126,7 +128,7 @@ export class Animator {
     const backlog = this.queue.length;
     const fraction = Math.min(1, Math.abs(angle) / (Math.PI / 2));
     const duration = Number.isFinite(this.speed)
-      ? ((this.baseMs * (0.6 + 0.4 * fraction)) / this.speed) / (1 + Math.min(backlog, 20) * 0.15)
+      ? ((this.baseMs * (0.6 + 0.4 * fraction)) / this.speed) / (this.steady ? 1 : 1 + Math.min(backlog, 20) * 0.15)
       : 0;
     this.running = {
       move,

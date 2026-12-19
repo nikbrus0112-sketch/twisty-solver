@@ -101,6 +101,29 @@ describe('Playback', () => {
     await pb.play();
     expect(d.animations).toBe(sol.length);
   });
+  it('quick repeated steps add up instead of cancelling', async () => {
+    const { p, d, pb, start, sol } = setup();
+    const a = pb.stepForward();
+    pb.stepForward();
+    pb.stepForward();
+    pb.stepForward();
+    await pb.stepForward();
+    await a;
+    expect(pb.index).toBe(5);
+    expect(same(d.shown, applyMoves(p, start, sol.slice(0, 5)))).toBe(true);
+    pb.stepBack();
+    pb.stepBack();
+    await pb.stepBack();
+    expect(pb.index).toBe(2);
+    expect(same(d.shown, applyMoves(p, start, sol.slice(0, 2)))).toBe(true);
+  });
+  it('high speeds queue several moves at once and still end solved', async () => {
+    const { p, d, pb, sol } = setup();
+    pb.setSpeed(20);
+    await pb.play();
+    expect(pb.index).toBe(sol.length);
+    expect(isSolved(p, d.shown)).toBe(true);
+  });
   it('reports the current stage', () => {
     const p = makeShape('cube-3');
     const moves = [0, 1, 2, 3].map((g) => ({ grip: g, amount: 1 }));
