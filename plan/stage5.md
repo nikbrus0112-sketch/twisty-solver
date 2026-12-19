@@ -77,7 +77,7 @@ All other phases in this stage are autonomous.
 
 ## Phase 5.3: End-to-end flows
 
-**Status:** [~]
+**Status:** [x]
 
 **Goal:** Full flows work: solve while busy is blocked cleanly, turning the puzzle by hand mid-playback cancels playback, shape switch resets.
 
@@ -93,11 +93,13 @@ All other phases in this stage are autonomous.
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] All earlier smoke and unit tests pass
+- [x] Test case passes with pass signal recorded below
+- [x] All earlier smoke and unit tests pass
 
 **Evidence:**
 2026-12-18 (partial) — fewest mode: cube-2, cube-3, Pyraminx, Skewb all `solved=true`; live 3×3 at 12×: pause at 16, back 3 → 13 with mesh/state match, resume → `Solved!`; hand turn drops the solution. 0 console errors.
+
+2026-12-18 (full, after Stage 3 landed at e9fcc97) — `node scripts/smoke.mjs 5` → `all checks passed`: human and fewest × cube-3, cube-5, Pyraminx, Megaminx, 2×3×4 all `solved=true` with move list = solver output; live 3×3 pause/back 3/resume solved; hand turn drops solution; 0 console errors.
 
 **Notes:**
 Human mode and big shapes (5×5, Megaminx, 2×3×4) wait on Stage 3's solveHuman (fewest mode calls it for those shapes too). Re-run full `node scripts/smoke.mjs 5` once it lands.

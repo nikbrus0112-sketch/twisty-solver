@@ -50,8 +50,8 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 4.4 | [ ] | |
 | 5.1 | [x] | playback unit tests 7/7 |
 | 5.2 | [x] | smoke: move list matches solver output |
-| 5.3 | [~] | fewest-mode flows pass; human mode waits on Stage 3 |
-| 5.4 | [ ] | |
+| 5.3 | [x] | smoke 5: both modes × 5 shapes solved |
+| 5.4 | [~] | waiting on Nik |
 | 6.1 | [ ] | |
 | 6.2 | [ ] | |
 | 6.3 | [ ] | |
