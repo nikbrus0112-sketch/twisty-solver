@@ -1,6 +1,6 @@
 # Stage 5: Animated solve playback
 
-**Status:** [ ]   **Depends on:** 2, 3, 4   **Phases:** 4
+**Status:** [~]   **Depends on:** 2, 3, 4   **Phases:** 4
 
 ## End-user goal
 Nik presses Solve and watches the puzzle solve itself in real time, with a speed slider, pause, step forward/back, a move list highlighting the current move and the current stage name. He can also skip animation and jump straight to solved.
@@ -21,7 +21,7 @@ All other phases in this stage are autonomous.
 
 ## Phase 5.1: Playback engine
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** A controller plays a move list through the animator: play, pause, step ±1, jump to start/end, speed (0.25×–20× plus Instant).
 
@@ -37,10 +37,11 @@ All other phases in this stage are autonomous.
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Stage 2 smoke still passes
+- [x] Test case passes with pass signal recorded below
+- [x] Stage 2 smoke still passes
 
 **Evidence:**
+2026-12-18 — `npx vitest run src/view/playback` → 7 passed: play to end solved, step ±1 keeps view = start + moves[0..i], seek without animating, pause/resume, Instant jumps to end, replay from done, current stage tracking.
 
 **Notes:**
 
@@ -48,7 +49,7 @@ All other phases in this stage are autonomous.
 
 ## Phase 5.2: Solve panel
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** Solve button, Human/Fewest toggle, live-or-instant option, speed slider, transport buttons, move list grouped by stage with current move highlighted, 'optimal' badge when proven.
 
@@ -64,10 +65,11 @@ All other phases in this stage are autonomous.
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Phase 5.1 tests pass
+- [x] Test case passes with pass signal recorded below
+- [x] Phase 5.1 tests pass
 
 **Evidence:**
+2026-12-18 — smoke (`SHAPES=cube-2,cube-3,pyraminx,skewb MODES=fewest node scripts/smoke.mjs 5`): `listed == moves` for all four, stage headings ≥ 1; screenshot checked by Claude (mode toggle, Solve, real-time checkbox, speed 0.25×–20×+Instant, transport, grouped move list with current move highlighted, Optimal/Best found badge).
 
 **Notes:**
 
@@ -75,7 +77,7 @@ All other phases in this stage are autonomous.
 
 ## Phase 5.3: End-to-end flows
 
-**Status:** [ ]
+**Status:** [~]
 
 **Goal:** Full flows work: solve while busy is blocked cleanly, turning the puzzle by hand mid-playback cancels playback, shape switch resets.
 
@@ -95,8 +97,10 @@ All other phases in this stage are autonomous.
 - [ ] All earlier smoke and unit tests pass
 
 **Evidence:**
+2026-12-18 (partial) — fewest mode: cube-2, cube-3, Pyraminx, Skewb all `solved=true`; live 3×3 at 12×: pause at 16, back 3 → 13 with mesh/state match, resume → `Solved!`; hand turn drops the solution. 0 console errors.
 
 **Notes:**
+Human mode and big shapes (5×5, Megaminx, 2×3×4) wait on Stage 3's solveHuman (fewest mode calls it for those shapes too). Re-run full `node scripts/smoke.mjs 5` once it lands.
 
 ---
 

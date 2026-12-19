@@ -48,9 +48,9 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 4.2 | [x] | 3x3 two-phase avg 20.1, max 22, see stage4.md |
 | 4.3 | [ ] | |
 | 4.4 | [ ] | |
-| 5.1 | [ ] | |
-| 5.2 | [ ] | |
-| 5.3 | [ ] | |
+| 5.1 | [x] | playback unit tests 7/7 |
+| 5.2 | [x] | smoke: move list matches solver output |
+| 5.3 | [~] | fewest-mode flows pass; human mode waits on Stage 3 |
 | 5.4 | [ ] | |
 | 6.1 | [ ] | |
 | 6.2 | [ ] | |
