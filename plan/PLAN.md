@@ -61,7 +61,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 7.2 | [x] | instanced renderer, ~9 ms/frame for 100³ headless |
 | 7.3 | [x] | big-cube solver: 100³ in ~1 s, ~180k moves, verified |
 | 7.4 | [x] | 180k-move playback: seek 22 ms, 1000× speed |
-| 7.5 | [ ] | hands-on check on Nik's Mac |
+| 7.5 | [x] | checked on Nik's Mac: 60 fps, 100³ solve 0.4 s, 1000× smooth |
 
 **Current phase:** none, all stages done
 **Waiting on human:** none

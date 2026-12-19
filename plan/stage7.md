@@ -24,5 +24,6 @@
 - Criteria: [x] playback stores checkpoints (64 MB cap) instead of a state per move · [x] commits apply in place and recolor only moved stickers · [x] speeds 100×, 300×, 1000× added.
 - Evidence: 180,286-move solution: worker solve 941 ms, ready in 2.7 s total, seek to end 22 ms, mid 11 ms, ~1,800 moves/s at 1000×, mesh matches state.
 
-## Phase 7.5 — Hands-on check on Nik's Mac `[ ]`
+## Phase 7.5 — Hands-on check on Nik's Mac `[x]`
 - Test: Remote Control on Nik's Mac, run the app, 100³ scramble/solve/scrub, plus 12×12 live playback.
+- Evidence (2026-12-19, Remote Control on Nik's Mac, Chrome with Metal GPU, commit 694b86c): npm test 192/192, build ok; 100³ appears in ~0.4 s, orbit and turns at 60 fps, solve 402 ms (1.15 s to shown), 180,296 moves, scrub ~30 ms, ends solved; 1000× playback 60 fps at ~4,500 moves/s; 12×12 solve 3 ms, 1× turns look right. Cosmetic: faint moiré on 100³ faces.
