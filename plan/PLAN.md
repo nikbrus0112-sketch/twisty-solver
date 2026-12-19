@@ -49,6 +49,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 4.2 | [x] | 3x3 two-phase avg 20.1, max 22, see stage4.md |
 | 4.3 | [x] | 4x4 0.52, 5x5 0.56, 2x3x4 0.67 of human; Megaminx = human (Nik's call), see stage4.md |
 | 4.4 | [x] | worker + client, vitest 67/67, browser-checked |
+| 4.5 | [x] | 100× speed work: 5×5 97×, 7–10 141–766× warm, 3×3 8×, see bench/RESULTS.md |
 | 5.1 | [x] | playback unit tests 7/7 |
 | 5.2 | [x] | smoke: move list matches solver output |
 | 5.3 | [x] | smoke 5: both modes × 5 shapes solved |

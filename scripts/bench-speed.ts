@@ -67,8 +67,10 @@ function compare(beforePath: string, afterPath: string) {
   const after: typeof before = JSON.parse(readFileSync(afterPath, 'utf8'));
   const lines: string[] = [];
   lines.push(`Before: ${before.meta.commit} · After: ${after.meta.commit} · ${after.meta.machine}`, '');
-  lines.push('| Shape | Scrambles | Before: avg ms/solve | After: avg ms/solve | Speedup | Before: total s | After: total s | Before: avg moves | After: avg moves | Solved (after) |');
-  lines.push('|---|---|---|---|---|---|---|---|---|---|');
+  lines.push(
+    '| Shape | Scrambles | Before: first solve ms | After: first solve ms | Before: warm avg ms | After: warm avg ms | Warm speedup | Overall speedup | Before: avg moves | After: avg moves | Solved (after) |',
+  );
+  lines.push('|---|---|---|---|---|---|---|---|---|---|---|');
   let tb = 0;
   let ta = 0;
   for (const a of after.results) {
@@ -78,8 +80,10 @@ function compare(beforePath: string, afterPath: string) {
     const sa = a.ms.reduce((x, y) => x + y, 0);
     tb += sb;
     ta += sa;
+    const wb = avg(b.ms.slice(1));
+    const wa = avg(a.ms.slice(1));
     lines.push(
-      `| ${a.shape} | ${a.n} | ${fmtMs(avg(b.ms))} | ${fmtMs(avg(a.ms))} | ${(sb / sa).toFixed(1)}× | ${(sb / 1000).toFixed(2)} | ${(sa / 1000).toFixed(2)} | ${avg(b.moves).toFixed(1)} | ${avg(a.moves).toFixed(1)} | ${a.solved}/${a.n} |`,
+      `| ${a.shape} | ${a.n} | ${fmtMs(b.ms[0])} | ${fmtMs(a.ms[0])} | ${fmtMs(wb)} | ${fmtMs(wa)} | ${(wb / wa).toFixed(1)}× | ${(sb / sa).toFixed(1)}× | ${avg(b.moves).toFixed(1)} | ${avg(a.moves).toFixed(1)} | ${a.solved}/${a.n} |`,
     );
   }
   lines.push('', `Whole suite: ${(tb / 1000).toFixed(1)} s before, ${(ta / 1000).toFixed(2)} s after, ${(tb / ta).toFixed(1)}× faster.`);

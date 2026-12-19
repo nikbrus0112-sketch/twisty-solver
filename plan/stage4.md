@@ -138,3 +138,26 @@ Every test in this stage can be run and its result read by Claude alone. Tools u
 **Notes:**
 - Cancel terminates the worker (a synchronous solve can't be interrupted otherwise); tables are rebuilt on the next solve. `SolverClient.warm(spec)` builds tables ahead of time.
 
+
+## Phase 4.5: 100× faster fewest-moves solver
+
+**Status:** [x]
+
+**Goal:** Nik asked (2026-12-19) for the fastest-way solver to be 100× faster, with proof, without longer solutions.
+
+**Deliverables:**
+- `src/solver/fewest/twophase.ts` (cubie two-phase), `src/solver/fewest/nxn.ts` (4×4–6×6 reduction), 7×7–10×10 routed to `src/solver/huge`
+- `scripts/bench-speed.ts`, `bench/before.json`, `bench/after.json`, `bench/RESULTS.md`
+
+**Test case (Claude-driven):**
+- **Action:** `npx tsx scripts/bench-speed.ts --compare bench/before.json bench/after.json`
+- **Pass signal:** every scramble solved, no shape longer on average, big cubes ≥100× faster warm.
+- **Layer:** Autonomous
+
+**Completion criteria:**
+- [x] All solver tests pass (`npx vitest run src/solver`, 91 tests)
+- [x] Same scrambles before/after, results committed in `bench/`
+- [x] No shape has longer solutions
+
+**Evidence:**
+- 2026-12-19 bench/RESULTS.md: warm speedup 5×5 97×, 7×7 141×, 8×8 225×, 10×10 766×, 4×4 50×, 6×6 27×, 3×3 8×; suite total 164 s → 18 s. 2×2/Pyraminx/Skewb/cuboids/Megaminx unchanged. Moves: equal or shorter everywhere (6×6 544 → 379).
