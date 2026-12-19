@@ -97,3 +97,26 @@ describe('3×3×3 two-phase', () => {
     expect(() => solveFewest(p, s, { signal: ac.signal })).toThrow(/cancel/i);
   });
 });
+
+describe('best effort (big cubes, cuboids, Megaminx)', () => {
+  for (const spec of ['cube-4', 'cuboid-2x3x4', 'megaminx']) {
+    it(`${spec}: solves and is never longer than the human method`, async () => {
+      const { solveHuman } = await import('../human');
+      const p = makeShape(spec);
+      const rng = makeRng(21);
+      for (let i = 0; i < 2; i++) {
+        const s = applyMoves(p, solvedState(p), scramble(p, rng));
+        const r = solveFewest(p, s);
+        expect(isSolved(p, applyMoves(p, s, r.moves))).toBe(true);
+        expect(r.optimal).toBe(false);
+        expect(r.moves.length).toBeLessThanOrEqual(solveHuman(p, s).moves.length);
+        let at = 0;
+        for (const st of r.stages) {
+          expect(st.start).toBe(at);
+          at = st.end;
+        }
+        expect(at).toBe(r.moves.length);
+      }
+    });
+  }
+});

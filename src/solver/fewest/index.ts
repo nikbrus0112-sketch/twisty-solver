@@ -3,7 +3,9 @@ import type { SolveResult, SolveStage, Solver } from '../types';
 import { finishWithTwoPhase } from './bigcube';
 import { Aborted } from './coord';
 import { solveKociemba } from './kociemba';
+import { puzzleRotations, rotateState } from './model';
 import { solveOptimal } from './small';
+import { applyMove, type Move, type Puzzle, type State } from '../../engine';
 
 /**
  * Fewest-moves solver. Owned by Stage 4 (plan/stage4.md).
@@ -32,7 +34,7 @@ export const solveFewest: Solver = (puzzle, state, opts = {}) => {
     return done(moves, [{ label: 'Two-phase solve', start: 0, end: moves.length }], false);
   }
 
-  const human = solveHuman(puzzle, state, opts);
+  const human = puzzle.def.family === 'cuboid' ? bestVariant(puzzle, state, opts, check) : solveHuman(puzzle, state, opts);
   let moves = human.moves;
   let stages = human.stages;
   const dims = puzzle.def.dims;
@@ -48,3 +50,39 @@ export const solveFewest: Solver = (puzzle, state, opts = {}) => {
   }
   return done(moves, stages, false);
 };
+
+/**
+ * Cheap puzzles: run the human method from several equivalent starts (whole-puzzle
+ * rotations, and one free first move) and keep the shortest. Bounded by a time budget.
+ */
+function bestVariant(p: Puzzle, s: State, opts: Parameters<Solver>[2], check: () => void, budgetMs = 400): SolveResult {
+  const t0 = performance.now();
+  let best = solveHuman(p, s, opts);
+  const consider = (moves: Move[], stages: SolveStage[]) => {
+    if (moves.length < best.moves.length) best = { ...best, moves, stages };
+  };
+  const firstMoves: (Move | null)[] = [null];
+  p.grips.forEach((g) => {
+    for (let a = 1; a < g.order; a++) firstMoves.push({ grip: g.index, amount: a });
+  });
+  for (const first of firstMoves) {
+    for (const rot of puzzleRotations(p)) {
+      if (performance.now() - t0 > budgetMs) return best;
+      check();
+      const start = first ? applyMove(p, s, first) : s;
+      if (!first && rot === puzzleRotations(p)[0]) continue;
+      let r: SolveResult;
+      try {
+        r = solveHuman(p, rotateState(start, rot), opts);
+      } catch {
+        continue;
+      }
+      const back = r.moves.map((m) => rot.moveBack(m));
+      const off = first ? 1 : 0;
+      const stages = r.stages.map((st) => ({ ...st, start: st.start + off, end: st.end + off }));
+      if (first) stages.unshift({ label: 'Setup', start: 0, end: 1 });
+      consider(first ? [first, ...back] : back, stages);
+    }
+  }
+  return best;
+}
