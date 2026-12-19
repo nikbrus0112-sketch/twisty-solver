@@ -197,3 +197,5 @@ button.wide.busy { background: var(--surface-2); }
 .win-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .win-nav[hidden] { display: none; }
 .win-nav .small-btn { width: 30px; font-size: 16px; padding: 0; white-space: nowrap; }
+input.dim { -moz-appearance: textfield; appearance: textfield; }
+input.dim::-webkit-inner-spin-button, input.dim::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

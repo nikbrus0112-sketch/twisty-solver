@@ -104,7 +104,7 @@ Big-cube human solves list their 3×3 stages as Cross → Middle edges → Last-
 
 ## Phase 6.4: UI rework
 
-**Status:** [~]
+**Status:** [x]
 
 **Goal:** The app looks finished and the solve controls are in reach: Nik asked to "improve the ui" (2026-12-19).
 
@@ -124,10 +124,11 @@ Big-cube human solves list their 3×3 stages as Cross → Middle edges → Last-
 - [x] Smoke 2.1/2.2/2.3/5 pass with the new layout (same element ids)
 - [x] Space/End/Home/→ and scrubber drive playback, meshMatchesState true
 - [x] 20,000-move fake result: window slides with position, page stays responsive
-- [ ] Checked on Nik's Mac
+- [x] Checked on Nik's Mac
 
 **Evidence:**
 2026-12-19 — smoke 2.1, 2.2, 2.3, 5, 6.2: all checks passed; vitest 162/162. Headless: Space paused at 0, End → 20/20 solved, Home + →→ → 2, scrub to 10 → 10 with mesh match.
+2026-12-19 — Nik's Mac via Remote Control (headed Chrome, 1440×900 and 800 wide, 1d2aa57): layout, playback bar, Space/arrows/Home/End, scrubber, move-list jumps, Copy (pbpaste matched), Megaminx colours distinct, 9×9 layer-3 R turns an inner slice, narrow stacking all ok. Only console error was a missing favicon; added an inline SVG favicon.
 
 
 ## Stage validation evidence
