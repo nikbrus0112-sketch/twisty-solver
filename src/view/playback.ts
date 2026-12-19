@@ -24,7 +24,7 @@ export interface PlaybackEvents {
 }
 
 /** Speeds offered by the slider. Infinity means no animation. */
-export const SPEEDS = [0.25, 0.5, 1, 1.5, 2, 3, 5, 8, 12, 20, 40, Infinity];
+export const SPEEDS = [0.25, 0.5, 1, 1.5, 2, 3, 5, 8, 12, 20, 40, 100, 300, 1000, Infinity];
 
 export function speedLabel(s: number): string {
   return Number.isFinite(s) ? `${s}×` : 'Instant';

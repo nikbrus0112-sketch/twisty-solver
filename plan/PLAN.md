@@ -25,6 +25,7 @@ A browser app where you pick a twisty puzzle (2×2 up to big NxN cubes, any cubo
 | 4 | Fewest-moves toggle gives much shorter solutions | AUTONOMOUS | 1, 3 | 4 |
 | 5 | Press Solve and watch it solve live, with speed, pause, step and stage labels | HUMAN-INTERRUPTED (5.4) | 2, 3, 4 | 4 |
 | 6 | Polished, documented, pushed to GitHub, easy to run | HUMAN-INTERRUPTED (6.3) | 5 | 3 |
+| 7 | Cubes up to 100×100×100: build, render, turn, solve, play back | HUMAN-INTERRUPTED (7.5) | 1–6 | 5 |
 
 ## Status board
 
@@ -56,6 +57,11 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 6.2 | [x] | 10×10 16.7 ms/frame, progress shown |
 | 6.3 | [x] | fresh clone on Nik's Mac ran first try |
 | 6.4 | [x] | UI rework: smoke all ok, checked on Nik's Mac, see stage6.md |
+| 7.1 | [x] | 100³ builds in ~0.5 s, fast builder = generic on small shapes, see stage7.md |
+| 7.2 | [x] | instanced renderer, ~9 ms/frame for 100³ headless |
+| 7.3 | [x] | big-cube solver: 100³ in ~1 s, ~180k moves, verified |
+| 7.4 | [x] | 180k-move playback: seek 22 ms, 1000× speed |
+| 7.5 | [ ] | hands-on check on Nik's Mac |
 
 **Current phase:** none, all stages done
 **Waiting on human:** none
@@ -76,6 +82,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 |---|---|---|
 | 2026-12-18 | Plan created | — |
 | 2026-12-18 | Stages 2, 3 and 4 run as parallel threads after Stage 1; shared solver API stubbed in `src/solver/` and bench in `scripts/bench.ts`; Stage 4.3 waits for Stage 3 | Nik asked to split stages across threads |
+| 2026-12-19 | Stage 7 added: cubes up to 100 per side | Nik asked for 100³ |
 | 2026-12-19 | Big-cube human method relabeled into 3x3 stage names; all-half-turn cuboids (3x4x5 etc.) fixed | Stage 5 hands-on check |
 
 ## Tombstones

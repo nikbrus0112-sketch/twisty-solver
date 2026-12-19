@@ -134,7 +134,8 @@ export class Animator {
     // Instant turns skip the visual setup entirely: they commit in this same tick.
     const obj = this.obj!;
     let groups: THREE.Object3D[] = [];
-    if (duration > 0) {
+    // Turns shorter than a couple of milliseconds can't be seen; skip their visual setup.
+    if (duration > 2) {
       if (obj.beginTurn) groups = obj.beginTurn(move.grip);
       else {
         obj.showInner(true);
