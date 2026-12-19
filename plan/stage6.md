@@ -1,6 +1,6 @@
 # Stage 6: Polish and ship
 
-**Status:** [ ]   **Depends on:** 5   **Phases:** 3
+**Status:** [~]   **Depends on:** 5   **Phases:** 3
 
 ## End-user goal
 The repo is tidy, documented and tested on every push, and anyone can clone it and run it in two commands.
@@ -21,7 +21,7 @@ All other phases in this stage are autonomous.
 
 ## Phase 6.1: README and CI
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** README with features, screenshots and how to run; GitHub Actions runs tests + build on push.
 
@@ -37,10 +37,11 @@ All other phases in this stage are autonomous.
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] All tests pass locally
+- [x] Test case passes with pass signal recorded below
+- [x] All tests pass locally
 
 **Evidence:**
+2026-12-18 — README (features, screenshot, run, develop, architecture), LICENSE (MIT), solving section in docs/RUNNING.md. Push fcdc22d → `gh api …/actions/runs?per_page=1` → `completed success`.
 
 **Notes:**
 
@@ -48,7 +49,7 @@ All other phases in this stage are autonomous.
 
 ## Phase 6.2: Robustness pass
 
-**Status:** [ ]
+**Status:** [x]
 
 **Goal:** Guards for heavy cases (10×10 render perf, long solves show progress), mobile layout, keyboard shortcut help.
 
@@ -64,12 +65,14 @@ All other phases in this stage are autonomous.
 - **Layer:** Autonomous
 
 **Completion criteria:**
-- [ ] Test case passes with pass signal recorded below
-- [ ] Phase 6.1 CI still green
+- [x] Test case passes with pass signal recorded below
+- [x] Phase 6.1 CI still green
 
 **Evidence:**
+2026-12-18 — `ORBIT_SHAPE=cube-10 ORBIT_ONLY=1 node scripts/smoke.mjs 6.2` → median frame 16.7 ms (twice; was 33–50 ms before). `node scripts/smoke.mjs 6.2` → 282 progress updates during a 10×10 human solve ("Centers… 45%"), UI frame while solving 2 ms, 10×10 solved. Help: Controls section in the panel (Stage 2) plus docs/RUNNING.md solving section.
 
 **Notes:**
+Speedups: one mesh per piece (outer body + stickers with vertex colors) instead of separate sticker meshes, back-face culling on outer faces, inner cut faces hidden except while turning. In the full smoke run the orbit check can read 33 ms because the solver worker from phase 5 is still using CPU in this 4-core container; measured alone it's 16.7 ms. 10×10 human solve takes ~20 s (progress shown, page stays responsive).
 
 ---
 

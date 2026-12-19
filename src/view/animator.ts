@@ -121,6 +121,7 @@ export class Animator {
 
   private begin(move: Move, now: number) {
     const p = this.puzzle!;
+    this.obj!.showInner(true);
     const grip = p.grips[move.grip];
     const steps = shortestSteps(move.amount, grip.order);
     // Engine amount 1 = clockwise seen from outside = negative right-hand angle about the normal.
@@ -149,6 +150,7 @@ export class Animator {
 
   private flushIdle() {
     if (this.busy || !this.wasBusy) return;
+    this.obj?.showInner(false);
     this.wasBusy = false;
     const w = this.idleWaiters;
     this.idleWaiters = [];

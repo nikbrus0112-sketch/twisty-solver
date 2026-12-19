@@ -52,9 +52,9 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 5.2 | [x] | smoke: move list matches solver output |
 | 5.3 | [x] | smoke 5: both modes × 5 shapes solved |
 | 5.4 | [x] | checked on Nik's Mac via Remote Control; 4 issues fixed |
-| 6.1 | [ ] | |
-| 6.2 | [ ] | |
-| 6.3 | [ ] | |
+| 6.1 | [x] | README + CI green |
+| 6.2 | [x] | 10×10 16.7 ms/frame, progress shown |
+| 6.3 | [~] | fresh-clone check on Nik's Mac |
 
 **Current phase:** 6.1 (Stages 1–5 done)
 **Waiting on human:** none

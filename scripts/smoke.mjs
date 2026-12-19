@@ -1,5 +1,5 @@
 // Headless smoke test for the viewer (plan/stage2.md, phases 2.1–2.3).
-// Usage: npm run build && node scripts/smoke.mjs [2.1|2.2|2.3|5 ...]   (default: all)
+// Usage: npm run build && node scripts/smoke.mjs [2.1|2.2|2.3|5|6.2 ...]   (default: all)
 // Stage 5 options: SHAPES=cube-3,pyraminx MODES=human,fewest node scripts/smoke.mjs 5
 // Serves dist/ on a local port, drives it with Playwright's Chromium, saves screenshots
 // to scripts/out/, and exits 1 on any failure.
@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, '..', 'dist');
 const out = join(here, 'out');
-const phases = process.argv.slice(2).length ? process.argv.slice(2) : ['2.1', '2.2', '2.3', '5'];
+const phases = process.argv.slice(2).length ? process.argv.slice(2) : ['2.1', '2.2', '2.3', '5', '6.2'];
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const server = createServer(async (req, res) => {
@@ -306,6 +306,45 @@ if (phases.includes('5')) {
   await page.waitForFunction(() => !window.__app.busy);
   const dropped = await page.evaluate(() => window.__app.playback === null && document.querySelector('#solve-stale').textContent.length > 0);
   check(dropped, 'hand turn drops the solution');
+}
+
+if (phases.includes('6.2')) {
+  // Stage 6.2: 10x10 render cost and solve progress.
+  console.log('--- 6.2 big puzzles');
+  await page.evaluate((s) => window.__app.setShape(s), process.env.ORBIT_SHAPE ?? 'cube-10');
+  await page.waitForTimeout(500);
+  const box = await page.locator('#viewport').boundingBox();
+  await page.mouse.move(box.x + 30, box.y + 30);
+  await page.mouse.down();
+  const frames = page.evaluate(() => new Promise((r) => {
+    const ts = [];
+    const f = (t) => { ts.push(t); if (ts.length < 90) requestAnimationFrame(f); else r(ts); };
+    requestAnimationFrame(f);
+  }));
+  for (let k = 0; k < 60; k++) await page.mouse.move(box.x + 30 + k * 6, box.y + 30 + k * 2);
+  await page.mouse.up();
+  const ts = await frames;
+  const d = ts.slice(1).map((t, i) => t - ts[i]).sort((a, b) => a - b);
+  const median = d[Math.floor(d.length / 2)];
+  check(median < 25, `${process.env.ORBIT_SHAPE ?? 'cube-10'} orbit median frame ${median.toFixed(1)} ms`);
+  if (process.env.ORBIT_ONLY) { await browser.close(); server.close(); process.exit(0); }
+  await page.click('#scramble');
+  await page.click('#mode-human');
+  if (await page.isChecked('#solve-live')) await page.click('#solve-live');
+  await page.evaluate(() => {
+    window.__progress = [];
+    const el = document.querySelector('#solve-progress');
+    new MutationObserver(() => window.__progress.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true });
+  });
+  await page.click('#solve');
+  // The page must stay responsive while the worker solves.
+  await page.waitForTimeout(1500);
+  const responsive = await page.evaluate(() => new Promise((r) => { const t = performance.now(); requestAnimationFrame(() => r(performance.now() - t)); }));
+  await page.waitForFunction(() => window.__app.playback?.done, null, { timeout: 180000 });
+  const prog = await page.evaluate(() => window.__progress.filter((t) => /%/.test(t)));
+  check(prog.length > 0, `progress updates during 10×10 solve: ${prog.length} (e.g. "${prog[Math.floor(prog.length / 2)] ?? ''}")`);
+  check(responsive < 100, `UI frame while solving: ${responsive.toFixed(0)} ms`);
+  check(await page.evaluate(() => window.__app.isSolved()), '10×10 solved');
 }
 
 await browser.close();

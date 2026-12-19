@@ -287,14 +287,13 @@ const handle = {
   /** True when every sticker mesh shows the color the engine state says it should. */
   meshMatchesState(): boolean {
     const want = colors(app.puzzle, app.state);
-    const shown = view.current!.shown;
-    const meshes = view.current!.stickerMeshes;
+    const obj = view.current!;
     for (let i = 0; i < want.length; i++) {
-      const mat = meshes[i].material as import("three").Material;
-      if (shown[i] !== want[i] || mat.userData.colorIndex !== want[i]) return false;
+      if (obj.shown[i] !== want[i] || obj.colorAt(i) !== want[i]) return false;
     }
     return true;
   },
+
 };
 declare global {
   interface Window {
