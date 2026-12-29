@@ -1,0 +1,4 @@
+/* The volume slider opens on hover or keyboard focus, so it doesn't crowd the scramble text. */
+.sound-controls { display: flex; align-items: center; }
+.sound-controls input { width: 0; opacity: 0; margin: 0; transition: width 0.15s, opacity 0.15s; }
+.sound-controls:hover input, .sound-controls:focus-within input { width: 72px; opacity: 1; margin-left: 6px; }

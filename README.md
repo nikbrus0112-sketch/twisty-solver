@@ -12,6 +12,7 @@ Virtual twisty puzzles in your browser. Pick a puzzle, scramble it, turn it your
   - **Human method** solves in stages a person would use, and labels each one (Cross, First-layer corners, Middle edges… on a 3×3; centers, edges, then the 3×3 stage on bigger cubes).
   - **Fewest moves** gives the shortest solution it can find. It's proven shortest on the 2×2, Pyraminx and Skewb (marked **Optimal**), about 20 moves on the 3×3, and about half the human method's length on the 4×4 and 5×5. On the Megaminx it currently gives the human-method solution and says so.
 - **Playback:** watch the solve in real time or jump straight to the end. The speed goes from 0.25× to 40×. You can pause, step forward and back, and click any move in the list to jump there. The current stage and move are highlighted as it plays.
+- **Sound:** a click for each turn, notes that climb in pitch as a solution plays, and a chime when it's solved. Mute and volume sit beside Scramble and Reset.
 
 Solving runs in a background worker, so the page stays responsive on big puzzles.
 

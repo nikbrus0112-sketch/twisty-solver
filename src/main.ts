@@ -21,6 +21,8 @@ import { createRenderer } from './view/renderer';
 import { createPanel } from './ui/panel';
 import { createSolvePanel } from './ui/solvePanel';
 import { createViewTools } from './ui/viewTools';
+import { createSoundControls } from './ui/soundControls';
+import { Sound } from './view/sound';
 import { createNetView } from './view/netview';
 import { Playback, type PlaybackDriver } from './view/playback';
 import { SolverClient, type SolveJob } from './solver/client';
@@ -41,6 +43,9 @@ const app = {
 };
 
 const animator = new Animator();
+const sound = new Sound();
+/** Was the puzzle solved at the last refresh? The chime plays when it becomes solved. */
+let wasSolved = true;
 const panel = createPanel(root, {
   pickShape: (spec) => setShape(spec),
   scramble: doScramble,
@@ -80,6 +85,8 @@ let commits = 0;
 let commitTmp = new Uint16Array(0);
 animator.onCommit = (m) => {
   commits++;
+  // playback.index catches up after the commit, so it is still the index of the turn just shown.
+  sound.turn(playback ? playback.index / Math.max(1, playback.moves.length - 1) : undefined);
   // In place and only the moved stickers: big cubes commit many turns per frame.
   if (commitTmp.length < app.state.length) commitTmp = new Uint16Array(app.state.length);
   applyMoveInPlace(app.puzzle, app.state, m, commitTmp); // app.state is always our own copy
@@ -163,6 +170,7 @@ solveAside.className = 'panel panel-right';
 solveAside.append(Object.assign(document.createElement('h2'), { textContent: 'Solve' }), solvePanel.el);
 root.appendChild(solveAside);
 viewport.append(panel.hud, viewTools.el, viewTools.readout, solvePanel.bar);
+panel.hud.querySelector('.hud-right')!.prepend(createSoundControls(sound));
 
 function cancelSolve() {
   solveJob?.cancel();
@@ -227,6 +235,8 @@ async function startSolve(mode: SolveMode) {
 function refreshStatus() {
   net.update(app.state);
   const solved = isSolved(app.puzzle, app.state);
+  if (solved && !wasSolved) sound.solved();
+  wasSolved = solved;
   if (playback && !solved) {
     panel.setStatus(`Showing the solution · move ${playback.index} of ${playback.moves.length}`, false);
     return;
@@ -241,6 +251,7 @@ function setShape(spec: string) {
   app.puzzle = puzzle;
   app.state = solvedState(puzzle);
   app.moveCount = 0;
+  wasSolved = true;
   const obj = view.showPuzzle(puzzle);
   obj.setColors(app.state);
   animator.attach(puzzle, obj);
@@ -259,6 +270,7 @@ function doScramble() {
   app.state = s;
   app.moveCount = 0;
   view.current!.setColors(s);
+  sound.scramble();
   panel.setScrambleText(
     moves.length > 60 ? `Scrambled with ${moves.length.toLocaleString()} random turns` : `Scramble: ${formatMoves(app.puzzle, moves)}`,
   );
@@ -270,6 +282,7 @@ function doReset() {
   animator.clear();
   app.state = solvedState(app.puzzle);
   app.moveCount = 0;
+  wasSolved = true;
   view.current!.setColors(app.state);
   panel.setScrambleText('');
   refreshStatus();
