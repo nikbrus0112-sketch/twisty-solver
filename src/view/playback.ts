@@ -4,6 +4,8 @@ import { type Move, type Puzzle, type State, applyMoveInPlace, invertMove } from
 
 /** Memory for stored in-between states; long solutions keep one every few moves and replay the rest. */
 const CHECKPOINT_BYTES = 64e6;
+/** Solutions up to this long have their checkpoints worked out at once. */
+const EAGER_CHECKPOINTS = 5000;
 import type { SolveStage } from '../solver/types';
 
 /** What playback needs from the 3D view. */
@@ -53,13 +55,34 @@ export class Playback {
   ) {
     this.every = Math.max(1, Math.ceil((moves.length * start.length * 2) / CHECKPOINT_BYTES));
     this.tmp = new Uint16Array(start.length);
-    const cur = start.slice() as State;
+    this.cur = start.slice() as State;
     this.checkpoints.push(start.slice() as State);
-    moves.forEach((m, i) => {
-      applyMoveInPlace(puzzle, cur, m, this.tmp);
-      if ((i + 1) % this.every === 0) this.checkpoints.push(cur.slice() as State);
-    });
+    // Working through a huge solution here would freeze the page just as it appears, so long ones
+    // are done in short slices afterwards (or on demand, if a seek gets there first).
+    if (moves.length <= EAGER_CHECKPOINTS) this.build(moves.length);
+    else this.buildSlice();
     driver.setSpeed(this._speed);
+  }
+
+  /** State after the first `built` moves, from which the next checkpoints are worked out. */
+  private readonly cur: State;
+  private built = 0;
+  private detached = false;
+
+  private build(upTo: number) {
+    for (; this.built < upTo; this.built++) {
+      applyMoveInPlace(this.puzzle, this.cur, this.moves[this.built], this.tmp);
+      if ((this.built + 1) % this.every === 0) this.checkpoints.push(this.cur.slice() as State);
+    }
+  }
+
+  private buildSlice() {
+    setTimeout(() => {
+      if (this.detached) return;
+      const until = performance.now() + 8;
+      while (this.built < this.moves.length && performance.now() < until) this.build(Math.min(this.moves.length, this.built + 500));
+      if (this.built < this.moves.length) this.buildSlice();
+    });
   }
 
   /** Number of moves applied so far (0..moves.length). */
@@ -82,6 +105,7 @@ export class Playback {
   /** State after the first i moves. Treat it as read-only. */
   stateAt(i: number): State {
     i = Math.max(0, Math.min(this.moves.length, i));
+    this.build(Math.min(i, this.moves.length));
     if (this.every === 1) return this.checkpoints[i];
     if (this.cache && this.cache.i === i) return this.cache.s;
     const j = Math.floor(i / this.every);
@@ -210,6 +234,7 @@ export class Playback {
 
   /** Stop for good (e.g. the user turned the puzzle by hand). The view keeps whatever it shows. */
   detach(): void {
+    this.detached = true;
     this.interruptAnimation();
   }
 

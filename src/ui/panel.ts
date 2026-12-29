@@ -243,6 +243,12 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
     layerSlider.value = layerInput.value;
     showPreview();
   });
+  // A number past the deepest layer snaps to it, so the box never shows one thing and turns another.
+  layerInput.addEventListener('change', () => {
+    layerInput.value = String(Math.max(1, Math.min(Number(layerInput.max), Math.round(Number(layerInput.value) || 1))));
+    layerSlider.value = layerInput.value;
+    showPreview();
+  });
   for (const el of [layerSlider, layerInput]) el.addEventListener('blur', () => handlers.preview(null));
   const gripGrid = h('div', { className: 'grips', id: 'grip-buttons' });
   actSec.append(layerRow, gripGrid);

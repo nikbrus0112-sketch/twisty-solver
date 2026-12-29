@@ -19,6 +19,8 @@ export interface Renderer {
   showPuzzle(puzzle: Puzzle): PuzzleObject;
   /** Swing smoothly to look head-on at a face ('home' = the default 3/4 view), recentred. */
   setView(name: ViewName): void;
+  /** Pixels at the bottom covered by an overlay: the puzzle is framed in the space above. */
+  setBottomInset(px: number): void;
   /** Scale the viewing distance; below 1 zooms in. */
   zoomBy(factor: number): void;
   /** Called every frame before rendering, with a timestamp in ms. */
@@ -60,6 +62,7 @@ export function createRenderer(container: HTMLElement): Renderer {
   controls.rotateSpeed = 0.9;
 
   let current: PuzzleObject | null = null;
+  let bottomInset = 0;
   const frameCbs: ((now: number) => void)[] = [];
 
   function resize() {
@@ -69,8 +72,15 @@ export function createRenderer(container: HTMLElement): Renderer {
     canvas.style.width = '100%';
     canvas.style.height = '100%';
     camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    applyInset(w, h);
     if (current) frame(current.radius, false);
+  }
+
+  /** Shift the picture up by half the covered strip (picking follows the projection). */
+  function applyInset(w: number, h: number) {
+    if (bottomInset) camera.setViewOffset(w, h, 0, bottomInset / 2, w, h);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
   }
 
   let viewDir = new THREE.Vector3(0.62, 0.55, 1);
@@ -184,7 +194,10 @@ export function createRenderer(container: HTMLElement): Renderer {
     // Distance so the bounding sphere fits the smaller of the two fields of view.
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-    const dist = (radius * 1.25) / Math.sin(Math.min(vfov, hfov) / 2);
+    const height = Math.max(1, container.clientHeight);
+    const usable = 2 * Math.atan(Math.tan(vfov / 2) * Math.max(0.4, (height - bottomInset) / height));
+    // A little less margin when space is short, so the puzzle shrinks no more than it must.
+    const dist = (radius * (bottomInset ? 1.1 : 1.25)) / Math.sin(Math.min(usable, hfov) / 2);
     homeDist = dist;
     controls.minDistance = radius * 1.5;
     controls.maxDistance = dist * 3;
@@ -300,6 +313,20 @@ export function createRenderer(container: HTMLElement): Renderer {
       if (!current) return;
       settle();
       tween = { from: currentPose(), to: zoomed(tween?.to ?? currentPose(), factor, null), start: null };
+    },
+    setBottomInset(px) {
+      if (px === bottomInset) return;
+      bottomInset = px;
+      applyInset(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight));
+      if (!current) return;
+      const before = homeDist;
+      // Someone zoomed in stays where they are; otherwise keep the whole puzzle in view.
+      offset.copy(camera.position).sub(controls.target);
+      const wasFitted = offset.length() >= before * 0.95;
+      const scale = offset.length() / before;
+      frame(current.radius, false);
+      if (wasFitted) camera.position.copy(controls.target).add(offset.setLength(homeDist * scale));
+      tween = null;
     },
     onFrame(cb) {
       frameCbs.push(cb);

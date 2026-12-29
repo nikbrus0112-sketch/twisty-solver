@@ -79,7 +79,13 @@ function hoverSticker(position: number | null) {
   highlight(grips.map((g) => g.index));
   viewTools.setReadout(grips.length ? `Drag to turn ${grips.map((g) => g.name).join(' or ')}` : '');
 }
-view.onFrame((now) => animator.tick(now));
+/** Set when turns have been committed to the state but not yet painted. */
+let colorsDirty = false;
+view.onFrame((now) => {
+  animator.tick(now);
+  if (colorsDirty) view.current!.setColors(app.state);
+  colorsDirty = false;
+});
 
 let commits = 0;
 let commitTmp = new Uint16Array(0);
@@ -93,9 +99,12 @@ animator.onCommit = (m) => {
   if (!playback) app.moveCount++;
   settleTurnWaiters(false);
   const obj = view.current!;
-  if (obj.setColorsAt) obj.setColorsAt(app.state, app.puzzle.grips[m.grip].src);
+  // Turns too quick to animate: hundreds land per frame and overlap, so recolor once per frame.
+  if (playback?.playing && playback.speed > 110 && obj.setColorsAt) colorsDirty = true;
+  else if (obj.setColorsAt) obj.setColorsAt(app.state, app.puzzle.grips[m.grip].src);
   else obj.setColors(app.state);
-  refreshStatus();
+  if (playback?.playing && playback.speed >= 5 && !playback.done) scheduleProgress();
+  else refreshStatus();
 };
 
 function queue(moves: Move[]) {
@@ -170,6 +179,11 @@ solveAside.className = 'panel panel-right';
 solveAside.append(Object.assign(document.createElement('h2'), { textContent: 'Solve' }), solvePanel.el);
 root.appendChild(solveAside);
 viewport.append(panel.hud, viewTools.el, viewTools.readout, solvePanel.bar);
+// The playback bar floats over the bottom of the view: frame the puzzle in the space above it.
+new ResizeObserver(() => {
+  const h = solvePanel.bar.offsetHeight;
+  view.setBottomInset(h ? h + 16 : 0);
+}).observe(solvePanel.bar);
 panel.hud.querySelector('.hud-right')!.prepend(createSoundControls(sound));
 
 function cancelSolve() {
@@ -213,8 +227,10 @@ async function startSolve(mode: SolveMode) {
     playback = new Playback(puzzle, start, result.moves, result.stages, driver, {
       onChange: (pb) => {
         if (pb !== playback) return;
-        refreshStatus();
-        solvePanel.setPosition(pb.index, pb.playing, pb.currentStage?.label);
+        // Several turns land per frame at high speed: redrawing the text for each one is what
+        // held playback back, so do it once a frame.
+        if (pb.playing && pb.speed >= 5 && !pb.done) scheduleProgress();
+        else showProgress();
       },
     });
     playback.setSpeed(solvePanel.speed);
@@ -230,6 +246,21 @@ async function startSolve(mode: SolveMode) {
     solvePanel.setBusy(false);
     if ((err as Error).name !== 'AbortError') solvePanel.setError((err as Error).message);
   }
+}
+
+let progressQueued = false;
+function scheduleProgress() {
+  if (progressQueued) return;
+  progressQueued = true;
+  requestAnimationFrame(() => {
+    progressQueued = false;
+    showProgress();
+  });
+}
+function showProgress() {
+  if (!playback) return;
+  refreshStatus();
+  solvePanel.setPosition(playback.index, playback.playing, playback.currentStage?.label);
 }
 
 function refreshStatus() {

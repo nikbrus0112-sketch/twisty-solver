@@ -38,6 +38,8 @@ export interface SolvePanel {
 
 /** Above this many moves the bar offers "finish in" presets and a time-left readout. */
 const LONG_SOLUTION = 2000;
+/** More stages than this are listed in a drop-down instead of one button each. */
+const MAX_CHAPTERS = 8;
 /** Animation time of one turn at speed 1 (Animator's base), in seconds. */
 const TURN_SECONDS = 0.22;
 
@@ -203,6 +205,8 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
   // Stages as clickable chapters, and (for long solutions) "watch the whole thing in …" presets.
   const chapters = h('div', { className: 'chapters', id: 'chapters' });
   let chapterEls: { el: HTMLElement; start: number; end: number }[] = [];
+  const jump = h('select', { className: 'jump', id: 'stage-jump', ariaLabel: 'Jump to a stage', hidden: true });
+  jump.addEventListener('change', () => handlers.seek(Number(jump.value)));
   const moveNow = h('div', { className: 'move-now muted small', id: 'move-now' });
   const finish = h('div', { className: 'finish', hidden: true }, h('span', { className: 'muted small' }, 'Watch it all in'));
   const finishBtns: HTMLButtonElement[] = [];
@@ -227,15 +231,19 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
     finish.append(b);
   }
   speedInput.addEventListener('input', () => finishBtns.forEach((o) => o.classList.remove('active')));
-  /** Where and when the current run of playback started, to measure the real rate. */
-  let rateFrom: { index: number; t: number; speed: number } | null = null;
+  /** Recent positions, to measure the real rate over the last few seconds. */
+  let samples: { index: number; t: number }[] = [];
+  let sampleSpeed = 0;
   function timeLeft(index: number): string {
     if (total <= LONG_SOLUTION || index >= total || !Number.isFinite(speed)) return '';
     const now = performance.now();
-    if (!playingNow) rateFrom = null;
-    else if (!rateFrom || rateFrom.speed !== speed || index < rateFrom.index) rateFrom = { index, t: now, speed };
+    if (!playingNow || speed !== sampleSpeed || index < (samples.at(-1)?.index ?? 0)) samples = [];
+    sampleSpeed = speed;
+    if (playingNow && now - (samples.at(-1)?.t ?? 0) > 250) samples.push({ index, t: now });
+    while (samples.length > 2 && now - samples[0].t > 4000) samples.shift();
     let rate = speed / TURN_SECONDS;
-    if (rateFrom && now - rateFrom.t > 1500) rate = Math.max(0.1, ((index - rateFrom.index) * 1000) / (now - rateFrom.t));
+    const first = samples[0];
+    if (first && now - first.t > 1500) rate = Math.max(0.1, ((index - first.index) * 1000) / (now - first.t));
     return ` · ${fmtDuration((total - index) / rate)} ${playingNow ? 'left' : 'to watch'}`;
   }
 
@@ -245,6 +253,7 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
     h('div', { className: 'playbar-top' }, stageNow, counter),
     moveNow,
     chapters,
+    jump,
     scrub,
     finish,
     h('div', { className: 'transport' }, startBtn, backBtn, playBtn, fwdBtn, endBtn),
@@ -367,7 +376,7 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
       bar.hidden = false;
       total = r.moves.length;
       scrub.max = String(total);
-      rateFrom = null;
+      samples = [];
       finish.hidden = total <= LONG_SOLUTION;
       finishBtns.forEach((o) => o.classList.remove('active'));
       const method = r.mode === 'human' ? 'Human method' : 'Fewest moves';
@@ -396,7 +405,12 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
         return { el: b, start: st.start, end: st.end };
       });
       chapters.replaceChildren(...chapterEls.map((c) => c.el));
-      chapters.hidden = chapterEls.length < 2;
+      const many = chapterEls.length > MAX_CHAPTERS;
+      chapters.hidden = chapterEls.length < 2 || many;
+      jump.hidden = !many;
+      jump.replaceChildren(
+        ...(many ? stages : []).map((st, i) => h('option', { value: String(st.start), textContent: `${i + 1}. ${st.label} (${(st.end - st.start).toLocaleString()})` })),
+      );
       if (total === 0) {
         winNav.hidden = true;
         list.append(h('div', { className: 'muted small' }, 'Already solved.'));
@@ -418,6 +432,8 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
         c.el.classList.toggle('current', index >= c.start && index < c.end);
         (c.el.lastChild as HTMLElement).style.width = `${done * 100}%`;
       }
+      const at = chapterEls.find((c) => index >= c.start && index < c.end);
+      if (at && !jump.hidden && document.activeElement !== jump) jump.value = String(at.start);
       scrub.value = String(index);
       scrub.style.setProperty('--pct', `${total ? (index / total) * 100 : 0}%`);
       stageNow.textContent = index >= total ? (total ? 'Solved!' : '') : (stageLabel ?? '');
