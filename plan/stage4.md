@@ -161,3 +161,24 @@ Every test in this stage can be run and its result read by Claude alone. Tools u
 
 **Evidence:**
 - 2026-12-19 bench/RESULTS.md: warm speedup 5×5 97×, 7×7 141×, 8×8 225×, 10×10 766×, 4×4 50×, 6×6 27×, 3×3 8×; suite total 164 s → 18 s. 2×2/Pyraminx/Skewb/cuboids/Megaminx unchanged. Moves: equal or shorter everywhere (6×6 544 → 379).
+
+## Phase 4.6: Even faster, with a graph
+
+**Status:** [x]
+
+**Goal:** Nik asked (2026-12-29) to make the solver even faster and prove it with a graph.
+
+**Deliverables:** faster table builds (two-phase, 2×2/Pyraminx PDBs, big-cube library, 3-cycle BFS), Megaminx fewest via `src/solver/commutator`, faster big-cube center pass; `scripts/bench-chart.ts`; `bench/v2/` (before/after JSON, RESULTS.md, speed.svg/png).
+
+**Test case (Claude-driven):**
+- **Action:** `npx tsx scripts/bench-speed.ts --compare bench/v2/before.json bench/v2/after.json`
+- **Pass signal:** every scramble solved; no shape slower; chart drawn from the two runs.
+- **Layer:** Autonomous
+
+**Completion criteria:**
+- [x] All solver tests pass (`npx vitest run src/solver`, 119 tests)
+- [x] Before (74bf481) and after measured back to back on the same machine, committed in `bench/v2/`
+- [x] Chart committed (`bench/v2/speed.png`)
+
+**Evidence:**
+- 2026-12-29 bench/v2/RESULTS.md: Megaminx 98× (1.2 s → 12 ms, 477 → 324 moves), 10-layer Skewb 7.4×, 10-layer Megaminx 6.5×, 10-layer Pyraminx 4.5×, 2×2 4.1×, big cubes 1.8–2.3×; 3×3–6×6, Skewb, cuboids under 1.3×. Suite 32.7 s → 16.3 s. Moves equal on cubes; 5-layer Pyraminx +3%, 10-layer Skewb +1%.
