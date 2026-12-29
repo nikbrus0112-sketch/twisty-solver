@@ -201,7 +201,10 @@ input.dim { -moz-appearance: textfield; appearance: textfield; }
 input.dim::-webkit-inner-spin-button, input.dim::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
 /* ---- size picker and layer picker */
-#cube-slider, #layer-slider { flex: 1; width: 100%; min-width: 0; }
+#cube-slider, #layer-slider, #shape-size { flex: 1; width: 100%; min-width: 0; }
+.size-row { margin-top: 8px; }
+.size-row[hidden] { display: none; }
+.size-out { min-width: 2ch; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 #cube-info { margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
 .presets { display: flex; justify-content: space-between; margin-top: 2px; }
 .layer-row { display: flex; flex-direction: column; gap: 6px; }

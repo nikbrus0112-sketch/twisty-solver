@@ -26,7 +26,7 @@ A browser app where you pick a twisty puzzle (2×2 up to big NxN cubes, any cubo
 | 5 | Press Solve and watch it solve live, with speed, pause, step and stage labels | HUMAN-INTERRUPTED (5.4) | 2, 3, 4 | 4 |
 | 6 | Polished, documented, pushed to GitHub, easy to run | HUMAN-INTERRUPTED (6.3) | 5 | 3 |
 | 7 | Cubes up to 100×100×100: build, render, turn, solve, play back | HUMAN-INTERRUPTED (7.5) | 1–6 | 6 |
-| 8 | Pyraminx, Skewb and Megaminx with 2–10 layers | AUTONOMOUS | 1–5 | 2 |
+| 8 | Pyraminx, Skewb and Megaminx with 2–10 layers | AUTONOMOUS | 1–5 | 3 |
 
 ## Status board
 
@@ -67,6 +67,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 7.6 | [x] | big-cube UI: face views, zoom, flat map, layer outline, chapters; smoke all ok, see stage7.md |
 | 8.1 | [x] | sizes 2–10 build, turn and render, see stage8.md |
 | 8.2 | [x] | every size solves in both modes, see stage8.md |
+| 8.3 | [x] | size picker in the UI, smoke all ok, see stage8.md |
 
 **Current phase:** none, all stages done
 **Waiting on human:** none

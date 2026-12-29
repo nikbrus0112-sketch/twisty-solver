@@ -13,3 +13,8 @@
 - Method: twist pieces that never move; search the few types with no lone 3-cycle (Skewb corners and centers, some Pyraminx face centers); pure 3-cycles for the rest. Default sizes keep their old solvers.
 - Criteria: [x] every size solves in both modes · [x] solve time under 5 s.
 - Evidence (container): slowest Megaminx 10 at 2.6 s with about 8,500 moves; Skewb 10 1.6 s / 4,400; Pyraminx 10 0.4 s / 1,200.
+
+## Phase 8.3 — Size picker `[x]`
+- Test: `node scripts/smoke.mjs`; headless pick of each family at 10 layers, scramble, solve.
+- Criteria: [x] a layer slider appears for the picked shape · [x] 10-layer Pyraminx, Skewb and Megaminx build and solve from the UI.
+- Evidence: smoke all ok; solved 1,090 / 4,371 / 8,379 moves, no console errors.

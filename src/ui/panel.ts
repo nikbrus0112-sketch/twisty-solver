@@ -1,7 +1,7 @@
 // Side panel: shape picker, cube size / custom cuboid size, move entry, turn buttons,
 // plus the heads-up overlay (status, scramble text, Scramble/Reset) that main.ts puts on the viewport.
 // Owned by Stage 2 (plan/stage2.md); UI rework 2026-12-19. Later stages add sections with `addSection`.
-import { CATALOG, MAX_CUBE_SIZE, formatMove, type Move, type Puzzle } from '../engine';
+import { CATALOG, MAX_CUBE_SIZE, SHAPE_SIZES, formatMove, shapeSpec, type Move, type Puzzle, type SizedFamily } from '../engine';
 import { h, icon } from './dom';
 
 export interface PanelHandlers {
@@ -46,6 +46,9 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
   // ---- shapes
   const shapeSec = section('Puzzle');
   const shapeButtons = new Map<string, HTMLButtonElement>();
+  let sizeRow: HTMLElement;
+  let sizedFamily: SizedFamily | undefined;
+  let syncSize: (family: string, size: number | undefined) => void = () => {};
   const groups = [...new Set(CATALOG.map((c) => c.group))];
   for (const g of groups) {
     shapeSec.append(h('div', { className: 'group-label' }, g));
@@ -58,6 +61,32 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
       row.append(b);
     }
     shapeSec.append(row);
+    if (CATALOG.some((c) => c.group === g && SHAPE_SIZES.some((s) => s.family === c.spec))) shapeSec.append(shapeSizeRow());
+  }
+
+  /** Layer count for the shapes that come in sizes; shown while one of them is picked. */
+  function shapeSizeRow(): HTMLElement {
+    const slider = h('input', { type: 'range', step: '1', id: 'shape-size', ariaLabel: 'Layers' });
+    const out = h('output', { className: 'size-out', id: 'shape-size-out' });
+    const label = h('span', { className: 'muted small' });
+    sizeRow = h('div', { className: 'custom-row size-row', hidden: true }, label, slider, out);
+    const show = () => {
+      out.textContent = slider.value;
+    };
+    slider.addEventListener('input', show);
+    slider.addEventListener('change', () => tryPick(shapeSpec(sizedFamily!, Number(slider.value))));
+    syncSize = (family, size) => {
+      const info = SHAPE_SIZES.find((s) => s.family === family);
+      sizeRow.hidden = !info;
+      if (!info) return;
+      sizedFamily = info.family;
+      slider.min = String(info.min);
+      slider.max = String(info.max);
+      slider.value = String(size ?? info.defaultSize);
+      label.textContent = `${info.label} layers`;
+      show();
+    };
+    return sizeRow;
   }
 
   // Any N×N×N cube: a slider (finer at the small end), an exact number box and a few big presets.
@@ -191,12 +220,14 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
   actSec.append(h('div', { className: 'group-label' }, 'Click to turn · Shift-click or right-click to reverse'));
   const layerInput = h('input', { type: 'number', min: '1', value: '1', step: '1', className: 'dim', id: 'layer', ariaLabel: 'Layer' });
   const layerSlider = h('input', { type: 'range', min: '1', max: '1', value: '1', step: '1', id: 'layer-slider', ariaLabel: 'Layer slider' });
+  const layerLabel = h('span', { className: 'muted small' });
+  const layerHint = h('div', { className: 'muted small' }, 'Point at a face button to see which layer it turns.');
   const layerRow = h(
     'div',
     { className: 'layer-row', hidden: true },
-    h('div', { className: 'custom-row' }, h('span', { className: 'muted small' }, 'Layer, counted in from the face'), h('span', { className: 'push-right' }), layerInput),
+    h('div', { className: 'custom-row' }, layerLabel, h('span', { className: 'push-right' }), layerInput),
     layerSlider,
-    h('div', { className: 'muted small' }, 'Point at a face button to see which layer it turns.'),
+    layerHint,
   );
   /** The face button last pointed at, so changing the layer number moves the outline. */
   let previewFace: (() => number | undefined) | null = null;
@@ -263,7 +294,10 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
     el,
     hud,
     setPuzzle(spec, puzzle) {
-      for (const [s, b] of shapeButtons) b.classList.toggle('active', s === spec);
+      const family = puzzle.def.family;
+      const sized = SHAPE_SIZES.some((s) => s.family === family);
+      for (const [s, b] of shapeButtons) b.classList.toggle('active', s === spec || (sized && s === family));
+      syncSize(family, puzzle.def.size);
       const dims = puzzle.def.dims;
       if (dims) {
         dims.forEach((d, i) => (dimInputs[i].value = String(d)));
@@ -290,6 +324,9 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
         if (Number(layerInput.value) > deepest) layerInput.value = '1';
         layerSlider.value = layerInput.value;
         layerRow.hidden = false;
+        layerLabel.textContent = `Layer, counted in from the ${family === 'pyraminx' || family === 'skewb' ? 'corner' : 'face'}`;
+        // The outline is only drawn on cubes and cuboids above 10 layers.
+        layerHint.hidden = !(dims && Math.max(...dims) > 10);
         for (const g of faces) {
           const isSlice = /^[MES]$/.test(g.name);
           gripGrid.append(
