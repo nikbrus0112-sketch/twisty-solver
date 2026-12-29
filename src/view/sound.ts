@@ -1,17 +1,27 @@
-// Sound effects, synthesized with Web Audio (no audio files): a click per turn (with a note that
-// climbs as a solution plays), a rattle for scrambling and a chime when the puzzle becomes solved.
+// Sound effects, synthesized with Web Audio (no audio files). A turn is a low, soft "thock". While a
+// solution plays each turn is also a mallet note, one step up a pentatonic ladder as the solve gets
+// closer, ringing into a small room; becoming solved resolves the climb into a strummed major chord.
 
 /** Fastest click rate. Playback can commit thousands of turns a second; more than this is just noise. */
-export const MIN_CLICK_GAP_MS = 45;
+export const MIN_CLICK_GAP_MS = 60;
 
 const STORE_KEY = 'twisty-sound';
 
-/** C major pentatonic over two octaves (C4 to C6); the solved chime carries on upward from the top. */
-const SCALE = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+/** Master level at full volume; the compressor after it catches peaks. */
+const GAIN = 1.5;
+
+/**
+ * C major pentatonic from G3 to C7. Any notes of it sound good ringing together, and with this many
+ * rungs a 20-move solve climbs on nearly every move.
+ */
+const LADDER = [196, 220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093];
+
+/** The chord the climb resolves to: C major, rolled from the bass up to the top of the ladder. */
+const FINALE = [130.81, 261.63, 392, 523.25, 659.25, 783.99, 1046.5, 1318.51, 2093];
 
 /** Note for a turn this far through a solution (0 = first turn, 1 = last). */
 export function noteFor(progress: number): number {
-  return SCALE[Math.round(Math.max(0, Math.min(1, progress)) * (SCALE.length - 1))];
+  return LADDER[Math.round(Math.max(0, Math.min(1, progress)) * (LADDER.length - 1))];
 }
 
 export interface SoundSettings {
@@ -54,6 +64,7 @@ export class Sound {
   private ctx: AudioContext | null = null;
   private out: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private room: ConvolverNode | null = null;
   private readonly clicks = new ClickLimiter();
   private settings: SoundSettings;
 
@@ -73,7 +84,7 @@ export class Sound {
   }
   set(change: Partial<SoundSettings>): void {
     this.settings = { ...this.settings, ...change };
-    if (this.out) this.out.gain.value = this.settings.volume;
+    if (this.out) this.out.gain.value = this.settings.volume * GAIN;
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(this.settings));
     } catch {
@@ -87,57 +98,74 @@ export class Sound {
     if (!ctx) return;
     const level = this.clicks.next(performance.now());
     if (!level) return;
-    if (progress === undefined) this.click(ctx.currentTime, level);
+    const t = ctx.currentTime;
+    if (progress === undefined) this.thock(t, level);
     else {
-      this.click(ctx.currentTime, level * 0.5);
-      this.note(ctx.currentTime, noteFor(progress), 0.3 * level, 0.16);
+      this.thock(t, level * 0.45);
+      const p = Math.max(0, Math.min(1, progress));
+      // Slightly louder and brighter toward the end, so the climb builds; shorter when turns pile up.
+      this.mallet(t, noteFor(p), level * (0.2 + 0.1 * p), level < 1 ? 0.25 : 0.55, p);
     }
   }
 
-  /** A quick run of clicks. */
+  /** A quick, uneven run of turns. */
   scramble(): void {
     const ctx = this.ready();
     if (!ctx) return;
-    for (let i = 0; i < 7; i++) this.click(ctx.currentTime + i * 0.05 + Math.random() * 0.015, 0.7);
+    for (let i = 0; i < 6; i++) this.thock(ctx.currentTime + i * 0.065 + Math.random() * 0.02, 0.5 + Math.random() * 0.3);
   }
 
-  /** Rising four-note chime. */
+  /** The payoff: the chord rolls upward and rings out. */
   solved(): void {
     const ctx = this.ready();
     if (!ctx) return;
-    [1046.5, 1318.51, 1567.98, 2093].forEach((freq, i) => this.note(ctx.currentTime + 0.1 + i * 0.09, freq, 0.25, 0.5));
+    FINALE.forEach((freq, i) => this.mallet(ctx.currentTime + 0.14 + i * 0.038, freq, i === 0 ? 0.22 : 0.13, i === 0 ? 1.8 : 1.5, 0.7));
   }
 
-  private note(t: number, freq: number, peak: number, length: number): void {
+  /** A struck wooden bar: the note, plus a high partial (two octaves up) that dies away fast. */
+  private mallet(t: number, freq: number, peak: number, length: number, bright: number): void {
+    this.tone(t, freq, peak, length);
+    this.tone(t, freq * 4, peak * (0.08 + 0.14 * bright), length * 0.18);
+    this.tone(t, freq * 2, peak * 0.12, length * 0.5);
+  }
+
+  private tone(t: number, freq: number, peak: number, length: number): void {
+    if (freq > 9000) return;
     const osc = this.ctx!.createOscillator();
-    osc.type = 'triangle';
     osc.frequency.value = freq;
     osc.connect(this.envelope(t, peak, length));
     osc.start(t);
     osc.stop(t + length + 0.05);
   }
 
-  /** A plastic "clack": a burst of filtered noise. Pitch varies a little so repeats don't drone. */
-  private click(t: number, level: number): void {
+  /** A turn snapping home: a low knock under a muffled rustle of plastic. Varied so repeats don't drone. */
+  private thock(t: number, level: number): void {
     const ctx = this.ctx!;
+    const vary = 0.9 + Math.random() * 0.2;
+    const knock = ctx.createOscillator();
+    knock.frequency.setValueAtTime(210 * vary, t);
+    knock.frequency.exponentialRampToValueAtTime(110 * vary, t + 0.05);
+    knock.connect(this.envelope(t, 0.45 * level, 0.07));
+    knock.start(t);
+    knock.stop(t + 0.1);
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
-    src.playbackRate.value = 0.85 + Math.random() * 0.3;
+    src.playbackRate.value = vary;
     const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 2100;
-    filter.Q.value = 1.4;
-    src.connect(filter).connect(this.envelope(t, 0.9 * level, 0.045));
+    filter.type = 'lowpass';
+    filter.frequency.value = 1500 * vary;
+    src.connect(filter).connect(this.envelope(t, 0.3 * level, 0.035));
     src.start(t);
-    src.stop(t + 0.06);
+    src.stop(t + 0.05);
   }
 
   private envelope(t: number, peak: number, length: number): GainNode {
     const gain = this.ctx!.createGain();
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(peak, t + 0.003);
+    gain.gain.exponentialRampToValueAtTime(peak, t + 0.005);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
     gain.connect(this.out!);
+    gain.connect(this.room!);
     return gain;
   }
 
@@ -153,14 +181,34 @@ export class Sound {
       if (typeof AudioContext === 'undefined') return;
       this.ctx = new AudioContext();
       this.out = this.ctx.createGain();
-      this.out.gain.value = this.settings.volume;
-      this.out.connect(this.ctx.destination);
+      this.out.gain.value = this.settings.volume * GAIN;
+      // Keeps the chord and fast playback from clipping.
+      const limit = this.ctx.createDynamicsCompressor();
+      limit.threshold.value = -10;
+      limit.ratio.value = 6;
+      this.out.connect(limit).connect(this.ctx.destination);
+      this.room = this.ctx.createConvolver();
+      this.room.buffer = roomImpulse(this.ctx);
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.35;
+      this.room.connect(wet).connect(this.out);
       this.noise = this.ctx.createBuffer(1, Math.ceil(this.ctx.sampleRate * 0.1), this.ctx.sampleRate);
       const data = this.noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
+}
+
+/** A short, fading stereo noise tail: the echo of a small room. */
+function roomImpulse(ctx: AudioContext): AudioBuffer {
+  const length = Math.ceil(ctx.sampleRate * 1.1);
+  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const data = buffer.getChannelData(c);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+  }
+  return buffer;
 }
 
 function read(): string | null {
