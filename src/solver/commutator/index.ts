@@ -111,8 +111,8 @@ function findBaseCycles(
   const moves: Move[] = [];
   // moves[i ^ 1] is the inverse of moves[i].
   for (const g of p.grips) for (const amount of [1, g.order - 1]) moves.push({ grip: g.index, amount });
-  const orbitOfPiece = new Map<number, number>();
-  moving.forEach((pos, k) => pos.forEach((s) => orbitOfPiece.set(p.stickers[s].piece, k)));
+  const typeOf = new Int32Array(p.pieces.length).fill(-1);
+  moving.forEach((pos, k) => pos.forEach((s) => (typeOf[p.stickers[s].piece] = k)));
   const perms = moves.map((m) => gripPerm(p, m.grip, m.amount));
   // Where each turn carries each piece.
   const pieceMap = perms.map((perm) => Int32Array.from(p.pieces, (pc) => p.stickers[perm[pc.stickers[0]]].piece));
@@ -154,18 +154,30 @@ function findBaseCycles(
   const order: number[] = []; // solving order
 
   /** Try [setup A setup', B] for every A. */
+  const openCache = new Map<Part[], { missing: number; list: { a: Part; pieces: number[] }[] }>();
   const pair = (as: Part[], b: Part, setups: number[][]) => {
     for (const id of b.pieces) inB[id] = 1;
-    for (const setup of setups) {
+    // Turns keep each piece in its type, so only pieces of types still missing can count.
+    let cached = openCache.get(as);
+    if (!cached || cached.missing !== missing) {
+      const list: { a: Part; pieces: number[] }[] = [];
       for (const a of as) {
+        const pieces = a.pieces.filter((id) => !found[typeOf[id]].length);
+        if (pieces.length) list.push({ a, pieces });
+      }
+      openCache.set(as, (cached = { missing, list }));
+    }
+    const open = cached.list;
+    for (const setup of setups) {
+      for (const { a, pieces } of open) {
         // The one not-yet-chosen type both move, if there is just one and they share one piece.
         let k = -1;
         let count = 0;
-        for (let i = 0; i < a.pieces.length && count < 2; i++) {
-          let id = a.pieces[i];
+        for (let i = 0; i < pieces.length && count < 2; i++) {
+          let id = pieces[i];
           for (let j = setup.length - 1; j >= 0; j--) id = pieceMap[setup[j] ^ 1][id];
           if (!inB[id]) continue;
-          const type = orbitOfPiece.get(id)!;
+          const type = typeOf[id];
           if (found[type].length) continue;
           k = type;
           count++;
@@ -263,13 +275,15 @@ function buildOrbit(p: Puzzle, pos: number[], cycle: Move[], check: () => void):
   const frame = look.map((l) => l.filter((s) => local.has(s)).map((s) => local.get(s)!));
   const piece = pos.map((s) => p.stickers[s].piece);
 
-  // Breadth-first over ordered triples: conjugating by a turn moves all three points.
+  // Breadth-first over 3-cycles: conjugating by a turn moves all three points. A cycle
+  // a → b → c → a is stored once, under the rotation that starts at its smallest point.
   const size = n * n * n;
   const parent = new Int32Array(size).fill(-1);
+  const seen = new Uint8Array(size);
   const via = new Int32Array(size);
   const depth = new Uint8Array(size);
   const base = new Map<number, Move[]>();
-  const todo = new Int32Array(size);
+  const todo = new Int32Array(Math.ceil(size / 3) + n);
   let tail = 0;
   const seed = (moves: Move[]) => {
     const state = Int32Array.from(pos);
@@ -281,8 +295,9 @@ function buildOrbit(p: Puzzle, pos: number[], cycle: Move[], check: () => void):
     }
     for (let a = 0; a < n; a++) {
       if (to[a] === a) continue;
-      const key = a * n * n + to[a] * n + to[to[a]];
-      if (parent[key] >= 0) continue;
+      const key = cycleKey(n, a, to[a], to[to[a]]);
+      if (seen[key]) continue;
+      seen[key] = 1;
       parent[key] = key;
       base.set(key, moves);
       todo[tail++] = key;
@@ -290,29 +305,80 @@ function buildOrbit(p: Puzzle, pos: number[], cycle: Move[], check: () => void):
   };
   seed(cycle);
   seed(cycle.map((m) => inverse(p, m)).reverse());
-  for (let q = 0; q < tail; q++) {
-    if ((q & 16383) === 0) check();
-    const key = todo[q];
-    const c = key % n;
-    const b = ((key - c) / n) % n;
-    const a = (key - c - b * n) / (n * n);
-    for (let gi = 0; gi < gens.length; gi++) {
-      const inv = gens[gi].inv;
-      const next = inv[a] * n * n + inv[b] * n + inv[c];
-      if (parent[next] >= 0) continue;
-      parent[next] = key;
-      via[next] = gi;
-      depth[next] = depth[key] + 1;
-      todo[tail++] = next;
+  const nn = n * n;
+  const invs = gens.map((g) => g.inv);
+  const maps = gens.map((g) => g.map);
+  const ng = invs.length;
+  const total = (n * (n - 1) * (n - 2)) / 3;
+  let known = tail;
+  // Level by level. Early levels go forward from the frontier; once most cycles are known it
+  // is cheaper to go backward: each unknown cycle stops at its first turn to a known one
+  // (the turns are closed under inverses).
+  for (let d = 0, lo = 0; known < total; d++) {
+    if (d % 4 === 0) check();
+    const hi = tail;
+    if (known * 3 < total) {
+      for (let q = lo; q < hi; q++) {
+        const key = todo[q];
+        const c = key % n;
+        const b = ((key - c) / n) % n;
+        const a = (key - c - b * n) / nn;
+        for (let gi = 0; gi < ng; gi++) {
+          const inv = invs[gi];
+          const x = inv[a];
+          const y = inv[b];
+          const z = inv[c];
+          const next = x < y ? (x < z ? x * nn + y * n + z : z * nn + x * n + y) : y < z ? y * nn + z * n + x : z * nn + x * n + y;
+          if (seen[next]) continue;
+          seen[next] = 1;
+          parent[next] = key;
+          via[next] = gi;
+          depth[next] = d + 1;
+          todo[tail++] = next;
+        }
+      }
+    } else {
+      for (let a = 0; a < n; a++)
+        for (let b = a + 1; b < n; b++)
+          for (let c = a + 1; c < n; c++) {
+            if (c === b) continue;
+            const key = a * nn + b * n + c;
+            if (seen[key]) continue;
+            for (let gi = 0; gi < ng; gi++) {
+              const map = maps[gi];
+              const x = map[a];
+              const y = map[b];
+              const z = map[c];
+              const from = x < y ? (x < z ? x * nn + y * n + z : z * nn + x * n + y) : y < z ? y * nn + z * n + x : z * nn + x * n + y;
+              if (!seen[from] || depth[from] !== d || from === key) continue;
+              // Not yet marked: cycles found on this level must not seed others on it.
+              parent[key] = from;
+              via[key] = gi;
+              depth[key] = d + 1;
+              todo[tail++] = key;
+              break;
+            }
+          }
+      for (let q = hi; q < tail; q++) seen[todo[q]] = 1;
     }
+    if (tail === hi) break;
+    known += tail - hi;
+    lo = hi;
   }
   return { pos, frame, piece, look, gens, parent, via, depth, base };
+}
+
+/** Index of the 3-cycle a → b → c → a, written from its smallest point. */
+function cycleKey(n: number, a: number, b: number, c: number): number {
+  if (a < b && a < c) return (a * n + b) * n + c;
+  if (b < c) return (b * n + c) * n + a;
+  return (c * n + a) * n + b;
 }
 
 /** The turns that send sticker a to b, b to c and c to a, leaving everything else alone. */
 function cycleMoves(p: Puzzle, o: Orbit, a: number, b: number, c: number): Move[] {
   const n = o.pos.length;
-  let key = a * n * n + b * n + c;
+  let key = cycleKey(n, a, b, c);
   if (o.parent[key] < 0) throw new Error(`${p.def.label}: a 3-cycle is out of reach.`);
   const setup: Move[] = [];
   while (o.parent[key] !== key) {
@@ -454,7 +520,7 @@ function solveOrbit(p: Puzzle, o: Orbit, state: State, check: () => void): Move[
     let best: [number, number, number] | null = null;
     let bestCost = Infinity;
     const offer = (a: number, b: number, c: number, gain: number) => {
-      const key = a * n * n + b * n + c;
+      const key = cycleKey(n, a, b, c);
       if (o.parent[key] < 0) return;
       const cost = (o.depth[key] * 2 + 8) / gain;
       if (cost < bestCost) {

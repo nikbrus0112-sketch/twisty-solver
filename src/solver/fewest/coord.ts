@@ -173,29 +173,51 @@ export function buildPdb(coords: Coord[], goal: number[]): Uint8Array {
   const sizes = coords.map((c) => c.size);
   const total = sizes.reduce((a, b) => a * b, 1);
   const nMoves = coords[0].nMoves;
+  const nc = coords.length;
   const dist = new Uint8Array(total).fill(255);
-  const idxOf = (vals: number[]) => vals.reduce((acc, v, i) => acc * sizes[i] + v, 0);
-  dist[idxOf(goal)] = 0;
-  const vals = new Array<number>(coords.length);
-  let frontier = new Int32Array([idxOf(goal)]);
-  for (let d = 0; frontier.length > 0 && d < 254; d++) {
-    const next: number[] = [];
-    for (let f = 0; f < frontier.length; f++) {
-      let x = frontier[f];
-      for (let i = coords.length - 1; i >= 0; i--) {
-        vals[i] = x % sizes[i];
-        x = Math.floor(x / sizes[i]);
-      }
+  const start = goal.reduce((acc, v, i) => acc * sizes[i] + v, 0);
+  dist[start] = 0;
+  // One flat queue: every state is pushed once, in distance order.
+  const queue = new Int32Array(total);
+  queue[0] = start;
+  let head = 0;
+  let tail = 1;
+  const vals = new Int32Array(nc);
+  const tables = coords.map((c) => c.table);
+  if (nc === 2) {
+    const [t0, t1] = tables;
+    const s1 = sizes[1];
+    while (head < tail) {
+      const x = queue[head++];
+      const d = dist[x] + 1;
+      const b0 = ((x / s1) | 0) * nMoves;
+      const b1 = (x % s1) * nMoves;
       for (let m = 0; m < nMoves; m++) {
-        let y = 0;
-        for (let i = 0; i < coords.length; i++) y = y * sizes[i] + coords[i].table[vals[i] * nMoves + m];
+        const y = t0[b0 + m] * s1 + t1[b1 + m];
         if (dist[y] === 255) {
-          dist[y] = d + 1;
-          next.push(y);
+          dist[y] = d;
+          queue[tail++] = y;
         }
       }
     }
-    frontier = Int32Array.from(next);
+    return dist;
+  }
+  while (head < tail) {
+    let x = queue[head++];
+    const d = dist[x] + 1;
+    for (let i = nc - 1; i >= 0; i--) {
+      const q = (x / sizes[i]) | 0;
+      vals[i] = (x - q * sizes[i]) * nMoves;
+      x = q;
+    }
+    for (let m = 0; m < nMoves; m++) {
+      let y = 0;
+      for (let i = 0; i < nc; i++) y = y * sizes[i] + tables[i][vals[i] + m];
+      if (dist[y] === 255) {
+        dist[y] = d;
+        queue[tail++] = y;
+      }
+    }
   }
   return dist;
 }

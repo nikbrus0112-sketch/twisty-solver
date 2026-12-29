@@ -49,6 +49,9 @@ export interface Library {
   partner: number[];
   /** Entries by from·L + to, shortest first. */
   byPair: Map<number, Entry[]>;
+  /** Centers: pairList[q·L + p] = entries moving q to p, and pairThird[...] the r each sends p to. */
+  pairList: Entry[][];
+  pairThird: Int32Array[];
   /** Sticker orbit of each label (wings have two: 0 holds the seed). A wing is named by its class-0 label. */
   cls: number[];
   /** Number of distinct cycles found (for tests). */
@@ -67,8 +70,10 @@ function perm(code: number): Int32Array {
   }
   return p;
 }
+const seqBuf = new Int32Array(grid.size);
+/** Permutation of a move sequence (a shared buffer: read it before the next call). */
 function seqPerm(seq: number[]): Int32Array {
-  const cur = new Int32Array(grid.size);
+  const cur = seqBuf;
   for (let i = 0; i < cur.length; i++) cur[i] = i;
   for (const c of seq) {
     const p = perm(c);
@@ -120,6 +125,9 @@ function build(kind: OrbitKind): Library {
     return other;
   });
 
+  const labelAt = new Int32Array(grid.size).fill(-1);
+  labels.forEach((r, l) => (labelAt[r] = l));
+
   // Base commutators.
   const base: number[][] = [];
   const qs = kind === 'wing' ? [1, 2, 3] : [1, 3];
@@ -159,12 +167,46 @@ function build(kind: OrbitKind): Library {
   }
 
   const want = kind === 'wing' ? 6 : 3;
-  const seen = new Map<string, Entry>();
+  // Labels of the seed's own sticker orbit: a cycle is named by its moves on those (a wing
+  // cycle's other three pairs follow from them), packed into one number.
+  const inSeedOrbit = new Uint8Array(L);
+  inSeedOrbit[0] = 1;
+  for (const todo = [0]; todo.length; ) {
+    const l = todo.pop()!;
+    for (const mv of moves) {
+      const t = labelOf.get(perm(mv)[labels[l]])!;
+      if (!inSeedOrbit[t]) {
+        inSeedOrbit[t] = 1;
+        todo.push(t);
+      }
+    }
+  }
+  // A 3-cycle p → q → r on the seed orbit, written from its smallest label, is one index.
+  const orank = new Int32Array(L).fill(-1);
+  let O = 0;
+  for (let l = 0; l < L; l++) if (inSeedOrbit[l]) orank[l] = O++;
+  const img = new Int32Array(O).fill(-1);
+  const src = [0, 0, 0];
+  const keyOfPairs = (n: number, from: (j: number) => number, to: (j: number) => number) => {
+    let c = 0;
+    for (let j = 0; j < n; j++) {
+      const a = from(j);
+      if (!inSeedOrbit[a]) continue;
+      img[orank[a]] = orank[to(j)];
+      src[c++] = orank[a];
+    }
+    const p = Math.min(src[0], src[1], src[2]);
+    const q = img[p];
+    return (p * O + q) * O + img[q];
+  };
   const keyOf = (map: [number, number][]) =>
-    map
-      .map(([a, b]) => a * L + b)
-      .sort((x, y) => x - y)
-      .join(',');
+    keyOfPairs(
+      map.length,
+      (j) => map[j][0],
+      (j) => map[j][1],
+    );
+  const seen = new Map<number, Entry>();
+  const seenAt = new Uint8Array(O * O * O);
   let frontier: Entry[] = [];
   for (const seq of base) {
     const p = seqPerm(seq);
@@ -172,16 +214,17 @@ function build(kind: OrbitKind): Library {
     let pure = true;
     for (let i = 0; i < p.length && pure; i++) {
       if (p[i] === i) continue;
-      const a = labelOf.get(i);
-      const b = labelOf.get(p[i]);
-      if (a === undefined || b === undefined) pure = false;
+      const a = labelAt[i];
+      const b = labelAt[p[i]];
+      if (a < 0 || b < 0) pure = false;
       else map.push([a, b]);
     }
     if (!pure || map.length !== want) continue;
     const k = keyOf(map);
-    if (!seen.has(k)) {
+    if (!seenAt[k]) {
       const e = { map, seq };
       seen.set(k, e);
+      seenAt[k] = 1;
       frontier.push(e);
     }
   }
@@ -195,15 +238,24 @@ function build(kind: OrbitKind): Library {
   for (let depth = 0; depth < 4 && seen.size < target && frontier.length; depth++) {
     const next: Entry[] = [];
     for (const e of frontier) {
-      moves.forEach((mv, mi) => {
+      const n = e.map.length;
+      for (let mi = 0; mi < moves.length; mi++) {
         const lp = labelPerm[mi];
+        const em = e.map;
+        const k = keyOfPairs(
+          n,
+          (j) => lp[em[j][0]],
+          (j) => lp[em[j][1]],
+        );
+        if (seenAt[k]) continue;
+        const mv = moves[mi];
         const map = e.map.map(([a, b]) => [lp[a], lp[b]] as [number, number]);
-        const k = keyOf(map);
-        if (seen.has(k)) return;
         const ne = { map, seq: [mv, ...e.seq, inv(mv)] };
         seen.set(k, ne);
+        seenAt[k] = 1;
         next.push(ne);
-      });
+      }
+      if (seen.size >= target) break;
     }
     frontier = next;
   }
@@ -219,7 +271,15 @@ function build(kind: OrbitKind): Library {
   }
   for (const list of byPair.values()) list.sort((x, y) => x.seq.length - y.seq.length);
   const cls = labels.map((_, l) => (l === 0 || byPair.has(l) ? 0 : 1));
-  return { kind, labels, partner, byPair, cls, count: seen.size };
+  const pairList: Entry[][] = [];
+  const pairThird: Int32Array[] = [];
+  for (let k = 0; k < L * L; k++) {
+    const list = byPair.get(k) ?? [];
+    const to = k % L;
+    pairList.push(list);
+    pairThird.push(Int32Array.from(list, (e) => e.map.find(([a]) => a === to)?.[1] ?? -1));
+  }
+  return { kind, labels, partner, byPair, pairList, pairThird, cls, count: seen.size };
 }
 
 /** Reference coordinates of each label (for mapping onto a real cube). */

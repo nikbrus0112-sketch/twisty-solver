@@ -7,6 +7,7 @@ import { puzzleRotations, rotateState } from './model';
 import { solveOptimal } from './small';
 import { solveNxN } from './nxn';
 import { solveHugeCube } from '../huge/solve';
+import { solveCommutator } from '../commutator';
 import { applyMove, type Move, type Puzzle, type State } from '../../engine';
 
 /**
@@ -35,6 +36,13 @@ export const solveFewest: Solver = (puzzle, state, opts = {}) => {
   if (puzzle.def.id === 'cube-3') {
     const moves = solveKociemba(puzzle, state, { check });
     return done(moves, [{ label: 'Two-phase solve', start: 0, end: moves.length }], false);
+  }
+
+  if (puzzle.def.family === 'megaminx') {
+    // Pure 3-cycles (src/solver/commutator): ~300 moves in a few ms, vs ~480 moves in ~1 s
+    // for the human method.
+    const r = solveCommutator(puzzle, state, opts, 'fewest');
+    return done(r.moves, r.stages, false);
   }
 
   const n = puzzle.def.family === 'cube' ? puzzle.def.dims![0] : 0;

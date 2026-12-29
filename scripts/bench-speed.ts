@@ -22,9 +22,18 @@ export const SUITE: [string, number][] = [
   ['cube-7', 5],
   ['cube-8', 3],
   ['cube-10', 3],
+  ['cube-20', 3],
+  ['cube-50', 2],
+  ['cube-100', 2],
   ['cuboid-2x3x4', 10],
   ['cuboid-3x3x5', 5],
   ['megaminx', 5],
+  ['pyraminx-5', 10],
+  ['pyraminx-10', 3],
+  ['skewb-3', 10],
+  ['skewb-10', 3],
+  ['megaminx-5', 5],
+  ['megaminx-10', 3],
 ];
 
 interface ShapeResult {

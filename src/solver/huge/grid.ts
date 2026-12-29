@@ -62,9 +62,22 @@ export class Grid {
 
   /** All sticker indices in a layer. */
   layer(axis: number, layer: number): number[] {
+    const n = this.n;
     const out: number[] = [];
-    for (let i = 0; i < this.size; i++) if (this.decode(i).c[axis] === layer) out.push(i);
-    return out;
+    for (let fa = 0; fa < 3; fa++) {
+      for (let s = 0; s < 2; s++) {
+        const base = (2 * fa + s) * n * n;
+        if (fa === axis) {
+          // The face itself, if this layer is that face's outer layer.
+          if (layer === (s ? n - 1 : 0)) for (let r = 0; r < n * n; r++) out.push(base + r);
+          continue;
+        }
+        const [i, j] = OTHER[fa];
+        if (i === axis) for (let v = 0; v < n; v++) out.push(base + layer * n + v);
+        else if (j === axis) for (let u = 0; u < n; u++) out.push(base + u * n + layer);
+      }
+    }
+    return out.sort((a, b) => a - b);
   }
 }
 

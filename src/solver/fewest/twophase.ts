@@ -303,29 +303,99 @@ function moveTable(size: number, moves: number[], set: (c: Cubie, i: number) => 
   return t;
 }
 
-function pruneTable(sizeA: number, sizeB: number, moveA: ArrayLike<number>, moveB: ArrayLike<number>, nMoves: number, goal: number): Int8Array {
+/**
+ * Distances over coordinate pairs, level by level. Early levels expand the frontier forward;
+ * once over half the states are known it is cheaper to go backward: each unknown state looks
+ * for any neighbour on the current level (the move set is closed under inverses) and stops at
+ * the first one.
+ */
+function pruneTable(sizeA: number, sizeB: number, moveA: Uint16Array, moveB: Uint16Array, nMoves: number, goal: number): Int8Array {
   const n = sizeA * sizeB;
   const dist = new Int8Array(n).fill(-1);
-  const queue = new Int32Array(n);
-  let head = 0;
-  let tail = 0;
   dist[goal] = 0;
-  queue[tail++] = goal;
-  while (head < tail) {
-    const x = queue[head++];
-    const a = (x / sizeB) | 0;
-    const b = x - a * sizeB;
-    const d = dist[x] + 1;
-    for (let m = 0; m < nMoves; m++) {
-      const y = moveA[a * nMoves + m] * sizeB + moveB[b * nMoves + m];
-      if (dist[y] < 0) {
-        dist[y] = d;
-        queue[tail++] = y;
+  let known = 1;
+  for (let d = 0; known < n; d++) {
+    const nd = d + 1;
+    let added = 0;
+    if (known < n / 2) {
+      for (let a = 0, x = 0; a < sizeA; a++) {
+        const rowA = a * nMoves;
+        for (let b = 0; b < sizeB; b++, x++) {
+          if (dist[x] !== d) continue;
+          const rowB = b * nMoves;
+          for (let m = 0; m < nMoves; m++) {
+            const y = moveA[rowA + m] * sizeB + moveB[rowB + m];
+            if (dist[y] < 0) {
+              dist[y] = nd;
+              added++;
+            }
+          }
+        }
+      }
+    } else {
+      for (let a = 0, x = 0; a < sizeA; a++) {
+        const rowA = a * nMoves;
+        for (let b = 0; b < sizeB; b++, x++) {
+          if (dist[x] >= 0) continue;
+          const rowB = b * nMoves;
+          for (let m = 0; m < nMoves; m++) {
+            if (dist[moveA[rowA + m] * sizeB + moveB[rowB + m]] === d) {
+              dist[x] = nd;
+              added++;
+              break;
+            }
+          }
+        }
       }
     }
+    if (!added) break;
+    known += added;
   }
   return dist;
 }
+
+/**
+ * Move table of the rank of a permutation of `n` pieces in slots 0..n-1 under the phase-2
+ * moves (which keep those slots among themselves), without building cubies.
+ */
+function permMoveTable(n: number, perm: (m: number) => Int8Array, from: number): Uint16Array {
+  const size = FACT[n];
+  const nm = P2_MOVES.length;
+  const t = new Uint16Array(size * nm);
+  const mp = P2_MOVES.map((m) => perm(m).slice(from, from + n).map((x) => x - from));
+  const w = Int32Array.from({ length: n }, (_, i) => FACT[n - 1 - i]);
+  const cur = new Int8Array(n);
+  const used = new Uint8Array(n);
+  for (let r = 0; r < size; r++) {
+    // Unrank r (Lehmer code) into cur.
+    used.fill(0);
+    let rest = r;
+    for (let i = 0; i < n; i++) {
+      let q = (rest / w[i]) | 0;
+      rest -= q * w[i];
+      let v = 0;
+      for (; ; v++) if (!used[v] && q-- === 0) break;
+      used[v] = 1;
+      cur[i] = v;
+    }
+    // Rank of cur after each move: Lehmer digit = value minus smaller values already seen.
+    for (let m = 0; m < nm; m++) {
+      const b = mp[m];
+      let k = 0;
+      let mask = 0;
+      for (let i = 0; i < n; i++) {
+        const v = cur[b[i]];
+        k += (v - POP8[mask & ((1 << v) - 1)]) * w[i];
+        mask |= 1 << v;
+      }
+      t[r * nm + m] = k;
+    }
+  }
+  return t;
+}
+
+const POP8 = new Uint8Array(256);
+for (let i = 1; i < 256; i++) POP8[i] = POP8[i >> 1] + (i & 1);
 
 const ALL18 = Array.from({ length: 18 }, (_, i) => i);
 
@@ -334,20 +404,8 @@ function tables(): Tables {
   const twistMove = moveTable(2187, ALL18, setTwist, getTwist, solvedCubie);
   const flipMove = moveTable(2048, ALL18, setFlip, getFlip, solvedCubie);
   const sliceMove = moveTable(495, ALL18, setSlice, getSlice, solvedCubie);
-  const cpMove = moveTable(
-    40320,
-    P2_MOVES,
-    (c, i) => unrank(i, 8, c.cp, 0, 0),
-    (c) => rank(c.cp, 0, 8),
-    solvedCubie,
-  );
-  const epMove = moveTable(
-    40320,
-    P2_MOVES,
-    (c, i) => unrank(i, 8, c.ep, 0, 0),
-    (c) => rank(c.ep, 0, 8),
-    solvedCubie,
-  );
+  const cpMove = permMoveTable(8, (m) => MOVES[m].cp, 0);
+  const epMove = permMoveTable(8, (m) => MOVES[m].ep, 0);
   const spMove8 = moveTable(
     24,
     P2_MOVES,
@@ -365,8 +423,8 @@ function tables(): Tables {
     spMove,
     pTwist: pruneTable(2187, 495, twistMove, sliceMove, N1, SLICE_GOAL),
     pFlip: pruneTable(2048, 495, flipMove, sliceMove, N1, SLICE_GOAL),
-    pCp: pruneTable(40320, 24, cpMove, spMove, N2, 0),
-    pEp: pruneTable(40320, 24, epMove, spMove, N2, 0),
+    pCp: pruneTable(40320, 24, cpMove, spMove8, N2, 0),
+    pEp: pruneTable(40320, 24, epMove, spMove8, N2, 0),
   };
   return TABLES;
 }

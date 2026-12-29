@@ -13,13 +13,15 @@ import { Aborted } from '../fewest/coord';
 import { solveKociemba } from '../fewest/kociemba';
 import type { SolveOptions, SolveResult, SolveStage } from '../types';
 import { EngineLink, Grid } from './grid';
-import { type Library, type OrbitKind, REF, labelCoords, library, unpack } from './library';
+import { type Entry, type Library, type OrbitKind, REF, labelCoords, library, unpack } from './library';
 
 interface Plan {
   label: string;
   /** Moves as [axis, layer, q] triples, flattened. */
   moves: number[];
 }
+
+const links = new WeakMap<Puzzle, EngineLink>();
 
 export function solveHugeCube(puzzle: Puzzle, state: State, opts: SolveOptions = {}): SolveResult {
   const t0 = performance.now();
@@ -28,7 +30,8 @@ export function solveHugeCube(puzzle: Puzzle, state: State, opts: SolveOptions =
   };
   const dims = puzzle.def.dims;
   if (!dims || dims[0] !== dims[1] || dims[1] !== dims[2] || dims[0] < 4) throw new Error('Big-cube solver needs an N×N×N cube, N ≥ 4');
-  const link = new EngineLink(puzzle);
+  let link = links.get(puzzle);
+  if (!link) links.set(puzzle, (link = new EngineLink(puzzle)));
   const grid = link.grid;
   const n = grid.n;
   const odd = n % 2 === 1;
@@ -193,40 +196,66 @@ function mapOrbit(lib: Library, grid: Grid, vm: Record<number, number>): number[
 /** Append a library entry's moves (renamed onto this cube) to the plan and apply its effect. */
 function play(e: { map: [number, number][]; seq: number[] }, pos: number[], vm: Record<number, number>, col: Uint8Array, plan: Plan) {
   for (const code of e.seq) {
-    const { axis, layer, q } = unpack(code);
-    plan.moves.push(axis, vm[layer], q);
+    // unpack(code), inlined: this runs for every move of a big solve.
+    const q = code & 3;
+    const al = code >> 2;
+    const layer = al % REF;
+    plan.moves.push((al - layer) / REF, vm[layer], q);
   }
-  const vals = e.map.map(([a]) => col[pos[a]]);
-  e.map.forEach(([, b], i) => (col[pos[b]] = vals[i]));
+  const m = e.map;
+  const n = m.length;
+  if (n === 3) {
+    const v0 = col[pos[m[0][0]]];
+    const v1 = col[pos[m[1][0]]];
+    const v2 = col[pos[m[2][0]]];
+    col[pos[m[0][1]]] = v0;
+    col[pos[m[1][1]]] = v1;
+    col[pos[m[2][1]]] = v2;
+    return;
+  }
+  const vals = m.map(([a]) => col[pos[a]]);
+  m.forEach(([, b], i) => (col[pos[b]] = vals[i]));
 }
 
 function solveCenterOrbit(lib: Library, pos: number[], vm: Record<number, number>, col: Uint8Array, tgt: Uint8Array, plan: Plan) {
   const L = pos.length;
-  const cur = (l: number) => col[pos[l]];
-  const T = (l: number) => tgt[pos[l]];
+  // Colors now and targets, by label.
+  const cur = new Uint8Array(L);
+  const T = new Uint8Array(L);
+  for (let l = 0; l < L; l++) {
+    cur[l] = col[pos[l]];
+    T[l] = tgt[pos[l]];
+  }
   const done = new Uint8Array(L);
   for (let p = 0; p < L; p++) {
-    if (cur(p) === T(p)) {
+    if (cur[p] === T[p]) {
       done[p] = 1;
       continue;
     }
-    let best: { e: (typeof lib.byPair extends Map<number, infer V> ? V : never)[number]; gain: number } | null = null;
+    let best: Entry | null = null;
+    let bestGain = -1;
     for (let q = 0; q < L; q++) {
-      if (q === p || done[q] || cur(q) !== T(p)) continue;
-      const list = lib.byPair.get(q * L + p) ?? [];
-      for (const e of list) {
-        const r = e.map.find(([a]) => a === p)![1];
+      if (q === p || done[q] || cur[q] !== T[p]) continue;
+      const list = lib.pairList[q * L + p];
+      const third = lib.pairThird[q * L + p];
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
+        const r = third[i];
         // After: p ← q, r ← p, q ← r.
-        if (done[r] && cur(p) !== T(r)) continue;
-        const before = (cur(q) === T(q) ? 1 : 0) + (cur(r) === T(r) ? 1 : 0);
-        const after = 1 + (cur(p) === T(r) ? 1 : 0) + (cur(r) === T(q) ? 1 : 0);
+        if (done[r] && cur[p] !== T[r]) continue;
+        const before = (cur[q] === T[q] ? 1 : 0) + (cur[r] === T[r] ? 1 : 0);
+        const after = 1 + (cur[p] === T[r] ? 1 : 0) + (cur[r] === T[q] ? 1 : 0);
         const gain = after - before;
-        if (!best || gain > best.gain || (gain === best.gain && e.seq.length < best.e.seq.length)) best = { e, gain };
+        if (!best || gain > bestGain || (gain === bestGain && e.seq.length < best.seq.length)) {
+          best = e;
+          bestGain = gain;
+        }
         if (gain === 3 && e.seq.length <= 8) break;
       }
     }
     if (!best) throw new Error('Big-cube solver: no center cycle found');
-    play(best.e, pos, vm, col, plan);
+    play(best, pos, vm, col, plan);
+    for (const [a] of best.map) cur[a] = col[pos[a]];
     done[p] = 1;
   }
 }
