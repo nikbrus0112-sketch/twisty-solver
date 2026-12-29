@@ -185,39 +185,131 @@ export function buildPdb(coords: Coord[], goal: number[]): Uint8Array {
   const vals = new Int32Array(nc);
   const tables = coords.map((c) => c.table);
   if (nc === 2) {
+    // Level by level; once the frontier outgrows the unknown states, each unknown state looks
+    // for a neighbour on the current level instead (move sets here are closed under inverses).
     const [t0, t1] = tables;
-    const s1 = sizes[1];
-    while (head < tail) {
-      const x = queue[head++];
-      const d = dist[x] + 1;
-      const b0 = ((x / s1) | 0) * nMoves;
-      const b1 = (x % s1) * nMoves;
-      for (let m = 0; m < nMoves; m++) {
-        const y = t0[b0 + m] * s1 + t1[b1 + m];
-        if (dist[y] === 255) {
-          dist[y] = d;
-          queue[tail++] = y;
+    const [s0, s1] = sizes;
+    let known = 1;
+    let last = 1;
+    for (let d = 0; known < total; d++) {
+      const nd = d + 1;
+      let added = 0;
+      // Backward costs at most nMoves per unknown state (unreachable ones included), forward
+      // nMoves per frontier state.
+      const forward = total - known > last;
+      for (let a = 0, x = 0; a < s0; a++) {
+        const b0 = a * nMoves;
+        for (let b = 0; b < s1; b++, x++) {
+          if (forward ? dist[x] !== d : dist[x] !== 255) continue;
+          const b1 = b * nMoves;
+          for (let m = 0; m < nMoves; m++) {
+            const y = t0[b0 + m] * s1 + t1[b1 + m];
+            if (forward) {
+              if (dist[y] === 255) {
+                dist[y] = nd;
+                added++;
+              }
+            } else if (dist[y] === d) {
+              dist[x] = nd;
+              added++;
+              break;
+            }
+          }
         }
       }
+      if (!added) break;
+      known += added;
+      last = added;
     }
     return dist;
   }
-  while (head < tail) {
-    let x = queue[head++];
-    const d = dist[x] + 1;
-    for (let i = nc - 1; i >= 0; i--) {
-      const q = (x / sizes[i]) | 0;
-      vals[i] = (x - q * sizes[i]) * nMoves;
-      x = q;
-    }
-    for (let m = 0; m < nMoves; m++) {
-      let y = 0;
-      for (let i = 0; i < nc; i++) y = y * sizes[i] + tables[i][vals[i] + m];
-      if (dist[y] === 255) {
-        dist[y] = d;
-        queue[tail++] = y;
+  if (nc === 3) {
+    // As above, with three coordinates.
+    const [t0, t1, t2] = tables;
+    const [s0, s1, s2] = sizes;
+    let known = 1;
+    let last = 1;
+    for (let d = 0; known < total; d++) {
+      const nd = d + 1;
+      let added = 0;
+      const forward = total - known > last;
+      for (let a = 0, x = 0; a < s0; a++) {
+        const r0 = a * nMoves;
+        for (let b = 0; b < s1; b++) {
+          const r1 = b * nMoves;
+          for (let c = 0; c < s2; c++, x++) {
+            if (forward ? dist[x] !== d : dist[x] !== 255) continue;
+            const r2 = c * nMoves;
+            for (let m = 0; m < nMoves; m++) {
+              const y = (t0[r0 + m] * s1 + t1[r1 + m]) * s2 + t2[r2 + m];
+              if (forward) {
+                if (dist[y] === 255) {
+                  dist[y] = nd;
+                  added++;
+                }
+              } else if (dist[y] === d) {
+                dist[x] = nd;
+                added++;
+                break;
+              }
+            }
+          }
+        }
       }
+      if (!added) break;
+      known += added;
+      last = added;
     }
+    return dist;
+  }
+  // Same, for any number of coordinates: forward from the queue, then backward scans.
+  let known = 1;
+  let last = 1;
+  for (let d = 0; known < total; d++) {
+    const nd = d + 1;
+    const before = tail;
+    if (total - known > last) {
+      for (; head < before; head++) {
+        let x = queue[head];
+        for (let i = nc - 1; i >= 0; i--) {
+          const q = (x / sizes[i]) | 0;
+          vals[i] = (x - q * sizes[i]) * nMoves;
+          x = q;
+        }
+        for (let m = 0; m < nMoves; m++) {
+          let y = 0;
+          for (let i = 0; i < nc; i++) y = y * sizes[i] + tables[i][vals[i] + m];
+          if (dist[y] === 255) {
+            dist[y] = nd;
+            queue[tail++] = y;
+          }
+        }
+      }
+    } else {
+      for (let x0 = 0; x0 < total; x0++) {
+        if (dist[x0] !== 255) continue;
+        let x = x0;
+        for (let i = nc - 1; i >= 0; i--) {
+          const q = (x / sizes[i]) | 0;
+          vals[i] = (x - q * sizes[i]) * nMoves;
+          x = q;
+        }
+        for (let m = 0; m < nMoves; m++) {
+          let y = 0;
+          for (let i = 0; i < nc; i++) y = y * sizes[i] + tables[i][vals[i] + m];
+          if (dist[y] === d) {
+            queue[tail++] = x0;
+            break;
+          }
+        }
+      }
+      // Mark after the scan, so states found on this level don't count as level d.
+      for (let q = before; q < tail; q++) dist[queue[q]] = nd;
+      head = tail;
+    }
+    if (tail === before) break;
+    known += tail - before;
+    last = tail - before;
   }
   return dist;
 }
