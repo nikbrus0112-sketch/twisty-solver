@@ -78,6 +78,8 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
   let mode: SolveMode = 'fewest';
   let live = true;
   let speed = SPEEDS[DEFAULT_SPEED_INDEX];
+  /** The slider's setting. A "watch it all in" preset overrides it for the current solution only. */
+  let chosenSpeed = speed;
   let total = 0;
   let moveEls: HTMLElement[] = [];
   let lastIndex = -1;
@@ -149,7 +151,7 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
     ariaLabel: 'Playback speed',
   });
   speedInput.addEventListener('input', () => {
-    speed = SPEEDS[Number(speedInput.value)];
+    speed = chosenSpeed = SPEEDS[Number(speedInput.value)];
     speedOut.textContent = speedLabel(speed);
     handlers.setSpeed(speed);
   });
@@ -357,6 +359,14 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
       error.textContent = text;
     },
     setResult(puzzle, r) {
+      // A preset sized for a 180,000-move solve would flash through the next, short one.
+      if (speed !== chosenSpeed) {
+        speed = chosenSpeed;
+        speedInput.value = String(SPEEDS.indexOf(speed));
+        speedOut.textContent = speedLabel(speed);
+        finishBtns.forEach((o) => o.classList.remove('active'));
+        handlers.setSpeed(speed);
+      }
       stale.textContent = '';
       stale.hidden = true;
       lastIndex = -1;

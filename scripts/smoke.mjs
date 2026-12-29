@@ -306,6 +306,19 @@ if (phases.includes('5')) {
   await page.waitForFunction(() => !window.__app.busy);
   const dropped = await page.evaluate(() => window.__app.playback === null && document.querySelector('#solve-stale').textContent.length > 0);
   check(dropped, 'hand turn drops the solution');
+  // A "watch it all in" preset on a huge solve must not carry over to the next one.
+  await page.evaluate(() => window.__app.setShape('cube-30'));
+  await page.click('#scramble');
+  await page.click('#mode-fewest');
+  await page.click('#solve');
+  await page.click('.finish button:has-text("30 s")', { timeout: 60000 });
+  await page.evaluate(() => window.__app.setShape('cube-3'));
+  await page.click('#scramble');
+  await page.click('#solve');
+  await page.waitForFunction(() => window.__app.playback, null, { timeout: 60000 });
+  await page.waitForTimeout(500);
+  const next = await page.evaluate(() => ({ i: window.__app.playback.index, speed: document.querySelector('#speed-out').textContent }));
+  check(next.i < 8 && next.speed === '1×', `after a preset, the next solve plays at ${next.speed} (move ${next.i} after 0.5 s)`);
 }
 
 if (phases.includes('6.2')) {
