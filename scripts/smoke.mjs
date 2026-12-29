@@ -326,6 +326,33 @@ if (phases.includes('5')) {
   await page.waitForFunction(() => !window.__app.busy);
   const dropped = await page.evaluate(() => window.__app.playback === null && document.querySelector('#solve-stale').textContent.length > 0);
   check(dropped, 'hand turn drops the solution');
+  // Dragging the slider through Instant and back mid-solve, then letting go on Instant.
+  await page.evaluate(() => window.__app.setShape('cube-30'));
+  await page.click('#scramble');
+  await page.click('#mode-fewest');
+  await page.click('#solve');
+  await page.waitForFunction(() => window.__app.playback?.playing, null, { timeout: 60000 });
+  const slide = (v, ev) =>
+    page.evaluate(([v, ev]) => {
+      const el = document.querySelector('#speed');
+      el.value = v === 'max' ? el.max : v;
+      el.dispatchEvent(new Event(ev));
+    }, [v, ev]);
+  await slide('max', 'input');
+  await slide('2', 'input');
+  await slide('2', 'change');
+  await page.waitForTimeout(300);
+  check(await page.evaluate(() => window.__app.playback.playing && !window.__app.playback.done), 'dragging past Instant and back keeps playing');
+  const t1 = Date.now();
+  await slide('max', 'input');
+  await slide('max', 'change');
+  await page.waitForFunction(() => window.__app.playback.done && window.__app.isSolved(), null, { timeout: 30000 });
+  check(Date.now() - t1 < 5000, `Instant during playback jumps to solved in ${Date.now() - t1} ms`);
+  await slide('2', 'input');
+  await page.click('#pb-start');
+  await page.click('#pb-play');
+  await page.waitForTimeout(600);
+  check(await page.evaluate(() => window.__app.playback.playing && window.__app.playback.index > 0), 'slider moved back: replay animates');
   // A "watch it all in" preset on a huge solve must not carry over to the next one.
   await page.evaluate(() => window.__app.setShape('cube-30'));
   await page.click('#scramble');

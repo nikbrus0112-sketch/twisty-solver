@@ -136,13 +136,15 @@ let playback: Playback | null = null;
 /** Promises for queued playback turns, resolved when that turn commits (false if cleared). */
 let turnWaiters: { at: number; resolve: (ok: boolean) => void }[] = [];
 function settleTurnWaiters(all: boolean) {
-  const keep: typeof turnWaiters = [];
-  for (const w of turnWaiters) {
-    if (all) w.resolve(false);
-    else if (commits >= w.at) w.resolve(true);
-    else keep.push(w);
+  if (all) {
+    turnWaiters.splice(0).forEach((w) => w.resolve(false));
+    return;
   }
-  turnWaiters = keep;
+  // Added in commit order, so only the front can be due. Scanning the whole list on every turn
+  // got slow with hundreds queued.
+  let due = 0;
+  while (due < turnWaiters.length && commits >= turnWaiters[due].at) due++;
+  if (due) turnWaiters.splice(0, due).forEach((w) => w.resolve(true));
 }
 
 const driver: PlaybackDriver = {

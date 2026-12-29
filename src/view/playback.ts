@@ -137,6 +137,9 @@ export class Playback {
   setSpeed(speed: number): void {
     this._speed = speed;
     this.driver.setSpeed(speed);
+    // "Instant" while playing means go to the end. Leaving the loop running would queue every
+    // remaining turn at once (180,000 on a big cube) and freeze the page.
+    if (!Number.isFinite(speed) && this.loop) this.seek(this.moves.length);
   }
 
   /** Play from the current index to the end. */

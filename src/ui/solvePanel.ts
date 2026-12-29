@@ -153,7 +153,12 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
   speedInput.addEventListener('input', () => {
     speed = chosenSpeed = SPEEDS[Number(speedInput.value)];
     speedOut.textContent = speedLabel(speed);
-    handlers.setSpeed(speed);
+    // Instant jumps to the end, so it waits until the slider is let go: dragging past the far
+    // end and back again must not finish the solve.
+    if (Number.isFinite(speed)) handlers.setSpeed(speed);
+  });
+  speedInput.addEventListener('change', () => {
+    if (!Number.isFinite(speed)) handlers.setSpeed(speed);
   });
   const speedRow = h('div', { className: 'speed-row' }, h('span', { className: 'muted' }, 'Speed'), speedInput, speedOut);
 
