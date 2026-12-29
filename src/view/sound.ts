@@ -1,6 +1,6 @@
 // Sound effects, synthesized with Web Audio (no audio files). A turn is a low, soft "thock". While a
-// solution plays each turn is also a mallet note, one step up a pentatonic ladder as the solve gets
-// closer, ringing into a small room; becoming solved resolves the climb into a strummed major chord.
+// solution plays each turn is also a synth pluck, one step up a pentatonic ladder as the solve gets
+// closer, its filter opening as it goes; becoming solved lands the climb on a swelling synth chord.
 
 /** Fastest click rate. Playback can commit thousands of turns a second; more than this is just noise. */
 export const MIN_CLICK_GAP_MS = 60;
@@ -11,13 +11,13 @@ const STORE_KEY = 'twisty-sound';
 const GAIN = 1.5;
 
 /**
- * C major pentatonic from G3 to C7. Any notes of it sound good ringing together, and with this many
- * rungs a 20-move solve climbs on nearly every move.
+ * C major pentatonic from G2 to C6. The notes overlap cleanly, and with this many rungs a 20-move
+ * solve climbs on nearly every move.
  */
-const LADDER = [196, 220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093];
+const LADDER = [98, 110, 130.81, 146.83, 164.81, 196, 220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5];
 
-/** The chord the climb resolves to: C major, rolled from the bass up to the top of the ladder. */
-const FINALE = [130.81, 261.63, 392, 523.25, 659.25, 783.99, 1046.5, 1318.51, 2093];
+/** The chord the climb lands on: a wide C major stab. */
+const FINALE = [130.81, 196, 261.63, 329.63, 392, 523.25];
 
 /** Note for a turn this far through a solution (0 = first turn, 1 = last). */
 export function noteFor(progress: number): number {
@@ -103,8 +103,8 @@ export class Sound {
     else {
       this.thock(t, level * 0.45);
       const p = Math.max(0, Math.min(1, progress));
-      // Slightly louder and brighter toward the end, so the climb builds; shorter when turns pile up.
-      this.mallet(t, noteFor(p), level * (0.2 + 0.1 * p), level < 1 ? 0.25 : 0.55, p);
+      // The filter opens and the level lifts toward the end, so the climb builds; shorter when turns pile up.
+      this.synth(t, noteFor(p), level * (0.16 + 0.08 * p), level < 1 ? 0.14 : 0.24, 700 + 4300 * p);
     }
   }
 
@@ -115,27 +115,47 @@ export class Sound {
     for (let i = 0; i < 6; i++) this.thock(ctx.currentTime + i * 0.065 + Math.random() * 0.02, 0.5 + Math.random() * 0.3);
   }
 
-  /** The payoff: the chord rolls upward and rings out. */
+  /** The payoff: a synth chord that swells open over a falling sub bass. */
   solved(): void {
     const ctx = this.ready();
     if (!ctx) return;
-    FINALE.forEach((freq, i) => this.mallet(ctx.currentTime + 0.14 + i * 0.038, freq, i === 0 ? 0.22 : 0.13, i === 0 ? 1.8 : 1.5, 0.7));
+    const t = ctx.currentTime + 0.14;
+    for (const freq of FINALE) this.synth(t, freq, 0.07, 1.3, 6000, 0.35);
+    const sub = ctx.createOscillator();
+    sub.frequency.setValueAtTime(130.81, t);
+    sub.frequency.exponentialRampToValueAtTime(65.41, t + 0.3);
+    sub.connect(this.envelope(t, 0.4, 1.1));
+    sub.start(t);
+    sub.stop(t + 1.15);
   }
 
-  /** A struck wooden bar: the note, plus a high partial (two octaves up) that dies away fast. */
-  private mallet(t: number, freq: number, peak: number, length: number, bright: number): void {
-    this.tone(t, freq, peak, length);
-    this.tone(t, freq * 4, peak * (0.08 + 0.14 * bright), length * 0.18);
-    this.tone(t, freq * 2, peak * 0.12, length * 0.5);
-  }
-
-  private tone(t: number, freq: number, peak: number, length: number): void {
-    if (freq > 9000) return;
-    const osc = this.ctx!.createOscillator();
-    osc.frequency.value = freq;
-    osc.connect(this.envelope(t, peak, length));
-    osc.start(t);
-    osc.stop(t + length + 0.05);
+  /**
+   * One synth voice: two detuned saws and a square an octave down, through a resonant low-pass.
+   * The filter snaps from `cutoff` shut (a pluck), or with `swell` seconds, opens up to it.
+   */
+  private synth(t: number, freq: number, peak: number, length: number, cutoff: number, swell = 0): void {
+    const ctx = this.ctx!;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = swell ? 3 : 7;
+    const closed = Math.min(cutoff, Math.max(200, freq * 1.5));
+    filter.frequency.setValueAtTime(swell ? closed : cutoff, t);
+    filter.frequency.exponentialRampToValueAtTime(swell ? cutoff : closed, t + (swell || length));
+    filter.connect(this.envelope(t, peak, length));
+    const voices: [OscillatorType, number, number][] = [
+      ['sawtooth', freq, -9],
+      ['sawtooth', freq, 9],
+      ['square', freq / 2, 0],
+    ];
+    for (const [type, f, detune] of voices) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = f;
+      osc.detune.value = detune;
+      osc.connect(filter);
+      osc.start(t);
+      osc.stop(t + length + 0.05);
+    }
   }
 
   /** A turn snapping home: a low knock under a muffled rustle of plastic. Varied so repeats don't drone. */
@@ -190,7 +210,7 @@ export class Sound {
       this.room = this.ctx.createConvolver();
       this.room.buffer = roomImpulse(this.ctx);
       const wet = this.ctx.createGain();
-      wet.gain.value = 0.35;
+      wet.gain.value = 0.2;
       this.room.connect(wet).connect(this.out);
       this.noise = this.ctx.createBuffer(1, Math.ceil(this.ctx.sampleRate * 0.1), this.ctx.sampleRate);
       const data = this.noise.getChannelData(0);
