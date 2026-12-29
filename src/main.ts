@@ -65,19 +65,28 @@ function highlight(grips: number[] | null) {
   net.markLayers(grips);
 }
 
-/** Pointing at a sticker shows the two layers a drag from it would turn, and their names. */
+/**
+ * Pointing at a sticker marks it and names the layers a drag from it would turn. Big puzzles
+ * outline those layers. Smaller cubes and cuboids outline the sticker and lighten the layers;
+ * on the other shapes the layers cover most of the puzzle, so only the piece is lightened.
+ */
 function hoverSticker(position: number | null) {
+  const obj = view.current;
   if (position === null || !app.inputEnabled) {
     highlight(null);
+    obj?.hoverSticker?.(null);
     viewTools.setReadout('');
     return;
   }
-  const normal = app.puzzle.stickers[position].normal;
+  const { normal, piece } = app.puzzle.stickers[position];
   const grips = app.puzzle.grips.filter(
-    (g) => Math.abs(g.normal[0] * normal[0] + g.normal[1] * normal[1] + g.normal[2] * normal[2]) < 0.5 && g.src.includes(position),
+    (g) => Math.abs(g.normal[0] * normal[0] + g.normal[1] * normal[1] + g.normal[2] * normal[2]) < 0.95 && g.stickers.includes(position),
   );
-  highlight(grips.map((g) => g.index));
-  viewTools.setReadout(grips.length ? `Drag to turn ${grips.map((g) => g.name).join(' or ')}` : '');
+  if (obj?.hoverSticker) {
+    obj.hoverSticker(position, app.puzzle.def.dims ? grips.flatMap((g) => g.stickers) : app.puzzle.pieces[piece].stickers);
+  } else highlight(grips.map((g) => g.index));
+  const names = grips.map((g) => g.name);
+  viewTools.setReadout(names.length ? `Drag to turn ${names.join(' or ')}` : '');
 }
 /** Set when turns have been committed to the state but not yet painted. */
 let colorsDirty = false;

@@ -192,6 +192,26 @@ if (phases.includes('2.3')) {
   check(s.match && mid.match && sc.match && drag.match, 'mesh/state match');
 }
 
+if (phases.includes('2.3')) {
+  // Pointing at a sticker marks it, on every kind of puzzle.
+  for (const spec of ['cube-3', 'pyraminx', 'skewb', 'megaminx', 'cuboid-2x3x5']) {
+    await page.evaluate((s) => window.__app.setShape(s), spec);
+    const box = await page.locator('#viewport > canvas').boundingBox();
+    await page.mouse.move(box.x + 3, box.y + box.height / 2);
+    const marks = () =>
+      page.evaluate(() => window.__app.view.current.root.children.at(-1) && window.__app.view.current.root.children.filter((c) => c.type === 'Group' && !c.name).reduce((n, g) => n + g.children.length, 0));
+    let most = 0;
+    // A few spots around the middle: one dead centre can fall on a gap or a corner.
+    for (const [dx, dy] of [[0, 0], [40, 30], [-40, 30], [30, -40]]) {
+      await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy);
+      most = Math.max(most, await marks());
+    }
+    await page.mouse.move(box.x - 20, box.y + box.height / 2);
+    const gone = await marks();
+    check(most > 0 && gone === 0, `${spec}: hover marks the sticker (${most} marks, ${gone} after leaving)`);
+  }
+}
+
 check(consoleErrors.length === 0, `console errors: ${consoleErrors.length}${consoleErrors.length ? ' ' + consoleErrors.join(' | ') : ''}`);
 if (phases.includes('5')) {
   // Stage 5: solve + playback. SHAPES and MODES can be narrowed with env vars.

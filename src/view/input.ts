@@ -8,7 +8,7 @@ export interface InputTarget {
   readonly puzzle: Puzzle;
   /** Request a turn (the app queues it on the animator). */
   turn(move: Move): void;
-  /** The sticker under the pointer (big puzzles only), or null when it leaves. */
+  /** The sticker under the pointer, or null when it leaves. */
   hover?(position: number | null): void;
   /** False while input should be ignored (e.g. during solve playback). */
   readonly inputEnabled: boolean;
@@ -133,9 +133,9 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
     done: boolean;
   } | null = null;
 
-  function onDown(e: PointerEvent) {
-    // Alt-drag (and right-drag) always looks around, even when zoomed in so far there is no background.
-    if (e.button !== 0 || e.altKey || !target.inputEnabled || !view.current) return;
+  /** The sticker under the pointer and the point hit, or null off the puzzle. */
+  function stickerAt(e: PointerEvent): { position: number | undefined; point: Vec3 } | null {
+    if (!view.current) return null;
     const r = canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(
       ((e.clientX - r.left) / r.width) * 2 - 1,
@@ -147,12 +147,12 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
     if (view.current.pick) {
       // Big puzzles: no per-piece meshes; the object finds the sticker itself.
       const p = view.current.pick(raycaster.ray);
-      if (!p) return;
+      if (!p) return null;
       position = p.position;
       point = p.point;
     } else {
       const hits = raycaster.intersectObjects(view.current.pieceGroups, true);
-      if (!hits.length) return; // empty space: let the camera orbit
+      if (!hits.length) return null;
       const h = hits[0];
       point = [h.point.x, h.point.y, h.point.z];
       position = h.object.userData.position as number | undefined;
@@ -174,6 +174,15 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
         }
       }
     }
+    return { position, point };
+  }
+
+  function onDown(e: PointerEvent) {
+    // Alt-drag (and right-drag) always looks around, even when zoomed in so far there is no background.
+    if (e.button !== 0 || e.altKey || !target.inputEnabled || !view.current) return;
+    const under = stickerAt(e);
+    if (!under) return; // empty space: let the camera orbit
+    const { position, point } = under;
     if (position === undefined) return; // an unstickered side: orbit instead
     drag = {
       id: e.pointerId,
@@ -196,11 +205,8 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
     target.hover?.(position);
   }
   function onHover(e: PointerEvent) {
-    if (e.buttons || !view.current?.pick) return setHover(null);
-    const r = canvas.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    raycaster.setFromCamera(ndc, view.camera);
-    setHover(view.current.pick(raycaster.ray)?.position ?? null);
+    if (e.buttons) return setHover(null);
+    setHover(stickerAt(e)?.position ?? null);
   }
   const onLeave = () => setHover(null);
 

@@ -37,6 +37,11 @@ export interface PuzzleObject {
   showInner(on: boolean): void;
   /** Outline these grips' layers on the surface; null or [] clears. Big puzzles only. */
   highlightGrips?(grips: number[] | null): void;
+  /**
+   * Mark the sticker under the pointer with an outline and lighten the stickers at `tint`;
+   * null clears. Big puzzles outline whole layers with `highlightGrips` instead.
+   */
+  hoverSticker?(position: number | null, tint?: number[]): void;
   dispose(): void;
 }
 
@@ -155,6 +160,26 @@ export function buildPuzzleObject(puzzle: Puzzle): PuzzleObject {
     return g;
   });
 
+  // Hover marks: separate meshes over the stickers, so the sticker colors are never touched.
+  const flat = (color: number, opacity: number) =>
+    new THREE.MeshBasicMaterial({ color, opacity, transparent: opacity < 1, depthWrite: false, side: THREE.DoubleSide });
+  const tintMat = flat(0xffffff, 0.3);
+  const ringMat = flat(0xff2bd6, 1);
+  const edgeMat = flat(0x000000, 1);
+  const hover = new THREE.Group();
+  root.add(hover);
+  const clearHover = () => {
+    for (const m of hover.children) (m as THREE.Mesh).geometry.dispose();
+    hover.clear();
+  };
+  /** A sticker's outline shrunk by `by` (share of its size) and raised `up` lifts off the surface. */
+  const outline = (sid: number, by: number, up: number) => {
+    const st = puzzle.stickers[sid];
+    return insetPolygon(st.polygon, st.normal, Math.sqrt(polygonArea(st.polygon)) * by).map((v) => add(v, scale(st.normal, lift * up)));
+  };
+  const ring = (outer: Vec3[], inner: Vec3[]) =>
+    outer.map((v, i) => [v, outer[(i + 1) % outer.length], inner[(i + 1) % inner.length], inner[i]] as Vec3[]);
+
   let innerShown = false;
   const shown = new Uint8Array(puzzle.stickers.length);
   for (let i = 0; i < shown.length; i++) shown[i] = puzzle.stickers[i].color;
@@ -194,7 +219,19 @@ export function buildPuzzleObject(puzzle: Puzzle): PuzzleObject {
       });
       return best;
     },
+    hoverSticker(position, tint = []) {
+      clearHover();
+      if (position === null) return;
+      const others = tint.filter((i) => i !== position);
+      if (others.length) hover.add(new THREE.Mesh(polygonsGeometry(others.map((i) => outline(i, 0.06, 1.6))), tintMat));
+      const a = outline(position, 0.02, 2);
+      const b = outline(position, 0.13, 2);
+      hover.add(new THREE.Mesh(polygonsGeometry(ring(a, b)), ringMat));
+      hover.add(new THREE.Mesh(polygonsGeometry(ring(b, outline(position, 0.17, 2))), edgeMat));
+    },
     showInner(on) {
+      // A turning layer would leave the marks hanging in the air; they return when it lands.
+      hover.visible = !on;
       if (on === innerShown) return;
       innerShown = on;
       for (const m of innerMeshes) m.visible = on;
@@ -203,6 +240,10 @@ export function buildPuzzleObject(puzzle: Puzzle): PuzzleObject {
       root.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose();
       });
+      clearHover();
+      tintMat.dispose();
+      ringMat.dispose();
+      edgeMat.dispose();
       innerMat.dispose();
       pieceMat.dispose();
     },
