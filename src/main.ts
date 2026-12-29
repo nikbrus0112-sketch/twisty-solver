@@ -239,7 +239,13 @@ async function startSolve(mode: SolveMode) {
     solvePanel.setPosition(0, false, playback.currentStage?.label);
     window.__app.lastSolve = result;
     if (solvePanel.live) void playback.play();
-    else playback.seek(result.moves.length);
+    else {
+      // Jumping to the end now would work through the whole solution in one go and freeze the page.
+      const shown = playback;
+      void shown.ready().then(() => {
+        if (shown === playback && !shown.playing && shown.index === 0) shown.seek(result.moves.length);
+      });
+    }
   } catch (err) {
     if (solveJob !== job) return;
     solveJob = null;

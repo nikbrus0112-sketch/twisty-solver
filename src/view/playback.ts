@@ -68,6 +68,13 @@ export class Playback {
   private readonly cur: State;
   private built = 0;
   private detached = false;
+  private whenReady: (() => void)[] = [];
+
+  /** Resolves once every checkpoint is worked out, so jumping anywhere is quick. */
+  ready(): Promise<void> {
+    if (this.built >= this.moves.length) return Promise.resolve();
+    return new Promise((resolve) => this.whenReady.push(resolve));
+  }
 
   private build(upTo: number) {
     for (; this.built < upTo; this.built++) {
@@ -82,6 +89,7 @@ export class Playback {
       const until = performance.now() + 8;
       while (this.built < this.moves.length && performance.now() < until) this.build(Math.min(this.moves.length, this.built + 500));
       if (this.built < this.moves.length) this.buildSlice();
+      else this.whenReady.splice(0).forEach((done) => done());
     });
   }
 
