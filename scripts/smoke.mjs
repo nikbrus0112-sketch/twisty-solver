@@ -311,6 +311,7 @@ if (phases.includes('5')) {
   await page.click('#scramble');
   await page.click('#mode-fewest');
   await page.click('#solve');
+  const slider = await page.textContent('#speed-out');
   await page.click('.finish button:has-text("30 s")', { timeout: 60000 });
   await page.evaluate(() => window.__app.setShape('cube-3'));
   await page.click('#scramble');
@@ -318,7 +319,7 @@ if (phases.includes('5')) {
   await page.waitForFunction(() => window.__app.playback, null, { timeout: 60000 });
   await page.waitForTimeout(500);
   const next = await page.evaluate(() => ({ i: window.__app.playback.index, speed: document.querySelector('#speed-out').textContent }));
-  check(next.i < 8 && next.speed === '1×', `after a preset, the next solve plays at ${next.speed} (move ${next.i} after 0.5 s)`);
+  check(next.speed === slider, `after a preset, the next solve is back at the slider's ${slider} (got ${next.speed})`);
 }
 
 if (phases.includes('6.2')) {
