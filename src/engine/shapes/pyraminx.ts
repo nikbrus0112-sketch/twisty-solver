@@ -1,9 +1,16 @@
 import { type Vec3, normalize, length } from '../geom';
 import type { GripDef, PuzzleDef } from '../types';
+import { sizedMeta } from './sizes';
 import { outward } from './util';
 
-/** Pyraminx: tetrahedron, each vertex axis cut at 1/3 and 2/3 of the height. */
-export function makePyraminx(): PuzzleDef {
+/**
+ * Pyraminx: tetrahedron, each vertex axis cut into `size` equal layers (default 3).
+ * Size 3 keeps standard notation (u = tip, U = tip + middle). Other sizes use single slices
+ * counted from the vertex: U, 2U, 3U... The slice touching the opposite face is left out,
+ * as turning it equals turning everything else.
+ */
+export function makePyraminx(size = 3): PuzzleDef {
+  const meta = sizedMeta('pyraminx', size);
   const R = 1.6;
   const r = (Math.sqrt(8) / 3) * R;
   const yb = -R / 3;
@@ -31,9 +38,20 @@ export function makePyraminx(): PuzzleDef {
     // Uppercase = tip + middle layer (standard notation), lowercase = tip only.
     grips.push({ name, normal: n, order: 3, lo: top - (2 * height) / 3, hi: Infinity });
   }
+  if (size !== 3) {
+    grips.length = 0;
+    for (const [name, v] of [['U', U], ['L', L], ['R', Rv], ['B', B]] as [string, Vec3][]) {
+      const n = normalize(v);
+      const top = length(v);
+      for (let k = 1; k < size; k++) {
+        const lo = top - (k * height) / size;
+        const hi = k === 1 ? Infinity : top - ((k - 1) * height) / size;
+        grips.push({ name: k === 1 ? name : `${k}${name}`, normal: n, order: 3, lo, hi });
+      }
+    }
+  }
   return {
-    id: 'pyraminx',
-    label: 'Pyraminx',
+    ...meta,
     family: 'pyraminx',
     faces,
     grips,

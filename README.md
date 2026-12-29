@@ -6,7 +6,7 @@ Virtual twisty puzzles in your browser. Pick a puzzle, scramble it, turn it your
 
 ## What it does
 
-- **Puzzles:** cubes from 2×2 to 10×10, any cuboid from 1 to 10 per side (type your own size, like 2×3×5), Pyraminx, Skewb and Megaminx.
+- **Puzzles:** cubes from 2×2 to 10×10, any cuboid from 1 to 10 per side (type your own size, like 2×3×5), Pyraminx, Skewb and Megaminx with 2 to 10 layers each.
 - **Turn it:** drag a sticker, press face letters on the keyboard, click the move buttons, or type notation like `R U R' U'`.
 - **Two ways to solve:**
   - **Human method** solves in stages a person would use, and labels each one (Cross, First-layer corners, Middle edges… on a 3×3; centers, edges, then the 3×3 stage on bigger cubes).

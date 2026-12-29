@@ -1,6 +1,6 @@
 # Twisty Solver — Execution Plan
 
-**Created:** 2026-12-18   **Last updated:** 2026-12-19
+**Created:** 2026-12-18   **Last updated:** 2026-12-29
 **Plan owner:** Claude (executes) · Nik (approves HUMAN-INTERRUPTED checks)
 
 ## Project goal
@@ -26,6 +26,7 @@ A browser app where you pick a twisty puzzle (2×2 up to big NxN cubes, any cubo
 | 5 | Press Solve and watch it solve live, with speed, pause, step and stage labels | HUMAN-INTERRUPTED (5.4) | 2, 3, 4 | 4 |
 | 6 | Polished, documented, pushed to GitHub, easy to run | HUMAN-INTERRUPTED (6.3) | 5 | 3 |
 | 7 | Cubes up to 100×100×100: build, render, turn, solve, play back | HUMAN-INTERRUPTED (7.5) | 1–6 | 6 |
+| 8 | Pyraminx, Skewb and Megaminx with 2–10 layers | AUTONOMOUS | 1–5 | 2 |
 
 ## Status board
 
@@ -64,6 +65,8 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 7.4 | [x] | 180k-move playback: seek 22 ms, 1000× speed |
 | 7.5 | [x] | checked on Nik's Mac: 60 fps, 100³ solve 0.4 s, 1000× smooth |
 | 7.6 | [x] | big-cube UI: face views, zoom, flat map, layer outline, chapters; smoke all ok, see stage7.md |
+| 8.1 | [x] | sizes 2–10 build, turn and render, see stage8.md |
+| 8.2 | [x] | every size solves in both modes, see stage8.md |
 
 **Current phase:** none, all stages done
 **Waiting on human:** none
@@ -86,5 +89,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 2026-12-18 | Stages 2, 3 and 4 run as parallel threads after Stage 1; shared solver API stubbed in `src/solver/` and bench in `scripts/bench.ts`; Stage 4.3 waits for Stage 3 | Nik asked to split stages across threads |
 | 2026-12-19 | Stage 7 added: cubes up to 100 per side | Nik asked for 100³ |
 | 2026-12-19 | Big-cube human method relabeled into 3x3 stage names; all-half-turn cuboids (3x4x5 etc.) fixed | Stage 5 hands-on check |
+
+| 2026-12-29 | Stage 8 added: 2–10 layers for Pyraminx, Skewb, Megaminx | Nik asked for bigger versions of the other shapes |
 
 ## Tombstones

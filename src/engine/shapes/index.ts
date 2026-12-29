@@ -5,7 +5,9 @@ import { FAST_BUILD_ABOVE, makeCube, makeCuboid, MAX_CUBE_SIZE } from './cube';
 import { makeMegaminx } from './megaminx';
 import { makePyraminx } from './pyraminx';
 import { makeSkewb } from './skewb';
+import { buildEvenMegaminx } from './evenMegaminx';
 
+export * from './sizes';
 export { makeCube, makeCuboid, makeMegaminx, makePyraminx, makeSkewb, MAX_CUBE_SIZE, FAST_BUILD_ABOVE };
 
 /** What the shape picker offers. `spec` strings round-trip through makeShape. */
@@ -27,9 +29,11 @@ export const CATALOG: { spec: string; label: string; group: string }[] = [
  */
 export function makeShapeDef(spec: string): PuzzleDef {
   const s = spec.trim().toLowerCase();
-  if (s === 'pyraminx') return makePyraminx();
-  if (s === 'skewb') return makeSkewb();
-  if (s === 'megaminx') return makeMegaminx();
+  const sized = /^(pyraminx|skewb|megaminx)(?:-(\d+))?$/.exec(s);
+  if (sized) {
+    const make = { pyraminx: makePyraminx, skewb: makeSkewb, megaminx: makeMegaminx }[sized[1] as 'skewb'];
+    return make(sized[2] === undefined ? undefined : Number(sized[2]));
+  }
   let m = /^cube-(\d+)$/.exec(s);
   if (m) return makeCube(Number(m[1]));
   m = /^cuboid-(\d+)x(\d+)x(\d+)$/.exec(s);
@@ -44,7 +48,9 @@ export function makeShape(spec: string): Puzzle {
   const def = makeShapeDef(spec);
   let p = cache.get(def.id);
   if (!p) {
-    p = def.dims && Math.max(...def.dims) > FAST_BUILD_ABOVE ? buildCuboidFast(def) : buildPuzzle(def);
+    if (def.dims && Math.max(...def.dims) > FAST_BUILD_ABOVE) p = buildCuboidFast(def);
+    else if (def.family === 'megaminx' && def.size! % 2 === 0) p = buildEvenMegaminx(def);
+    else p = buildPuzzle(def);
     cache.set(def.id, p);
   }
   return p;

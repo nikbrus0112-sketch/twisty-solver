@@ -1,11 +1,18 @@
-import { type Vec3, cross, dot, normalize, rotate, length } from '../geom';
+import { type Vec3, cross, dot, normalize, rotate, dist } from '../geom';
 import type { FaceDef, GripDef, PuzzleDef } from '../types';
+import { sizedMeta } from './sizes';
 import { orderFace } from './util';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 
-/** Megaminx: dodecahedron with a shallow cut parallel to each face. */
-export function makeMegaminx(): PuzzleDef {
+/**
+ * Megaminx: dodecahedron with cuts parallel to each face, `size` layers along an edge
+ * (2 = Kilominx, 3 = Megaminx, 5 = Gigaminx...). Each face has floor(size/2) turnable
+ * slices: U, 2U, 3U... For even sizes this is the plane-cut layout of size+1; the even puzzle
+ * is made from it by dropping the middle stickers (see evenMegaminx.ts).
+ */
+export function makeMegaminx(size = 3): PuzzleDef {
+  const meta = sizedMeta('megaminx', size);
   // Dodecahedron vertices.
   const raw: Vec3[] = [];
   for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) raw.push([a, b, c]);
@@ -44,12 +51,9 @@ export function makeMegaminx(): PuzzleDef {
     return V.filter((_, i) => ds[i] > max - 1e-6).map((v) => v.map((x) => x * scale) as Vec3);
   });
   const inradius = dot(faceVerts[0][0], normals[0]);
-  const edge = length([
-    faceVerts[0][0][0] - faceVerts[0][1][0],
-    faceVerts[0][0][1] - faceVerts[0][1][1],
-    faceVerts[0][0][2] - faceVerts[0][1][2],
-  ]);
-  void edge;
+  // The shortest distance between two corners of a face (the list is not in polygon order).
+  const [first, ...rest] = faceVerts[0];
+  const edge = Math.min(...rest.map((v) => dist(v, first)));
 
   const names = nameFaces(normals);
   const palette = [
@@ -60,13 +64,26 @@ export function makeMegaminx(): PuzzleDef {
   const order = ['U', 'F', 'R', 'L', 'BR', 'BL', 'D', 'DR', 'DL', 'B', 'DBR', 'DBL'];
   const faces: FaceDef[] = [];
   const grips: GripDef[] = [];
-  const depth = 0.3 * scale;
+  const layers = Math.floor(size / 2);
+  // Depth of the k-th cut: k/size of an edge, measured along the neighbouring face.
+  // Size 2 and 3 share the classic depth.
+  const cells = size % 2 === 0 ? size + 1 : size;
+  const step =
+    cells === 3 ? 0.3 * scale : (edge / cells) * Math.sin((72 * Math.PI) / 180) * (2 / Math.sqrt(5));
   order.forEach((name, ci) => {
     const i = names.indexOf(name);
     faces.push({ name, color: ci, polygon: orderFace(faceVerts[i]) });
-    grips.push({ name, normal: normals[i], order: 5, lo: inradius - depth, hi: Infinity });
+    for (let k = 1; k <= layers; k++) {
+      grips.push({
+        name: k === 1 ? name : `${k}${name}`,
+        normal: normals[i],
+        order: 5,
+        lo: inradius - k * step,
+        hi: k === 1 ? Infinity : inradius - (k - 1) * step,
+      });
+    }
   });
-  return { id: 'megaminx', label: 'Megaminx', family: 'megaminx', faces, grips, palette };
+  return { ...meta, family: 'megaminx', faces, grips, palette };
 }
 
 function nameFaces(normals: Vec3[]): string[] {

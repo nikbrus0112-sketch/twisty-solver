@@ -255,11 +255,11 @@ export function defaultScrambleLength(p: Puzzle): number {
   const d = p.def;
   switch (d.family) {
     case 'pyraminx':
-      return 15;
+      return d.size === 3 ? 15 : 10 * d.size!;
     case 'skewb':
-      return 11;
+      return d.size === 2 ? 11 : 12 * d.size!;
     case 'megaminx':
-      return 70;
+      return d.size === 3 ? 70 : 40 * d.size!;
     default: {
       const [x, y, z] = d.dims!;
       const n = Math.max(x, y, z);

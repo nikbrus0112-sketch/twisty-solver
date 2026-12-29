@@ -35,6 +35,8 @@ export interface PuzzleDef {
   palette: string[];
   /** Cube/cuboid only: [x, y, z] sizes. */
   dims?: [number, number, number];
+  /** Pyraminx/Skewb/Megaminx only: layers (2..10). */
+  size?: number;
 }
 
 export interface Sticker {
@@ -53,6 +55,8 @@ export interface Piece {
   center: Vec3;
   /** Side (+1/-1) of each cut plane; with Puzzle.cuts this defines the piece's solid. */
   signature: Int8Array;
+  /** Body polygons for pieces that are not simply cut by planes (even-layer Megaminx). */
+  solid?: Vec3[][];
 }
 
 export interface Grip extends GripDef {

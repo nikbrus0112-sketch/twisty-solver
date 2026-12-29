@@ -131,6 +131,7 @@ export function collectCuts(def: PuzzleDef): { normal: Vec3; offset: number }[] 
 /** The convex solid of one piece (faces as outward polygons), for rendering piece bodies. */
 export function pieceSolid(puzzle: Puzzle, pieceId: number): Vec3[][] {
   const piece = puzzle.pieces[pieceId];
+  if (piece.solid) return piece.solid;
   let faces: Vec3[][] = puzzle.def.faces.map((f) => f.polygon);
   puzzle.cuts.forEach((c, i) => {
     // Keep the side the piece is on: clipPolyhedron keeps signedDistance <= 0.

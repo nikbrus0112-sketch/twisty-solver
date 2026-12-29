@@ -13,13 +13,14 @@ TypeScript + Vite + three.js, tests with vitest. Node 22.
 `plan/PLAN.md` is the source of truth for what's done and next; each stage file holds phases with tests and evidence. Update the phase's status, criteria and Evidence in the stage file AND the status board in `PLAN.md` in the same commit.
 
 ## Engine API (src/engine, Stage 1, done — treat as stable)
-- `makeShape(spec)` → `Puzzle` (cached). Specs: `cube-N` (2–10), `cuboid-AxBxC` (1–10 each), `pyraminx`, `skewb`, `megaminx`. `CATALOG` lists picker entries. Bad specs throw user-readable errors.
+- `makeShape(spec)` → `Puzzle` (cached). Specs: `cube-N` (2–10), `cuboid-AxBxC` (1–10 each), `pyraminx`, `skewb`, `megaminx`, plus `pyraminx-N` / `skewb-N` / `megaminx-N` for N = 2..10 layers (`SHAPE_SIZES`, `shapeSpec(family, size)`, `puzzle.def.size`). `CATALOG` lists picker entries. Bad specs throw user-readable errors.
 - `Puzzle`: `stickers` (polygon, center, normal, color, face, piece), `pieces` (stickers, center, signature), `grips` (name, normal, order, perm, stickers, pieces), `gripByName`, `faceStickers`, `cuts`, `def.palette` (CSS colors), `def.family`, `def.dims`.
 - `pieceSolid(puzzle, pieceId)` → convex polygons of the piece body (for rendering).
 - `State` = `Uint16Array`, `state[position] = sticker id`. `solvedState`, `applyMove(s)`, `applyMoveInPlace`, `isSolved` (every face one color), `colors`.
 - `Move = {grip, amount}`; amount 1 = one clockwise step seen from outside along the grip normal. `gripPerm`, `invertMove(s)`, `simplify`, `gripAxes`, `parseMoves`, `formatMove(s)`, `scramble(p, rng, len)`, `makeRng(seed)`.
 - Cube grips: `R L U D F B` outer, `2R`, `3R`… inner slices from each side up to half, `M E S` middle slice on odd sizes (M follows L, E follows D, S follows F). Wide `Rw`/`3Rw` parse into atomic moves. Non-square cuboid faces have order 2 (half turns only).
 - Pyraminx: `U L R B` (tip + middle layer, order 3) and tips `u l r b`. Skewb: `R U L B` fixed-corner turns. Megaminx: `U F R L BR BL D DR DL B DBR DBL`, order 5.
+- Other layer counts use single slices named like cube layers (`U`, `2U`, `3U`…): Megaminx up to half, Pyraminx and Skewb up to N−1 from each corner. Their solver (both modes) is `src/solver/commutator/`.
 
 ## Solver API (src/solver/types.ts)
 `Solver = (puzzle, state, opts?) => SolveResult` with `{mode, moves, stages: {label,start,end}[], optimal, ms}`. `getSolver(mode)` in `src/solver/index.ts`. Human solver lives in `src/solver/human/`, fewest-moves in `src/solver/fewest/`.
