@@ -199,3 +199,39 @@ button.wide.busy { background: var(--surface-2); }
 .win-nav .small-btn { width: 30px; font-size: 16px; padding: 0; white-space: nowrap; }
 input.dim { -moz-appearance: textfield; appearance: textfield; }
 input.dim::-webkit-inner-spin-button, input.dim::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ---- size picker and layer picker */
+#cube-slider, #layer-slider { flex: 1; width: 100%; min-width: 0; }
+#cube-info { margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+.presets { display: flex; justify-content: space-between; margin-top: 2px; }
+.layer-row { display: flex; flex-direction: column; gap: 6px; }
+
+/* ---- view tools and flat map over the 3D view */
+.view-tools { position: absolute; top: 56px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.view-tools[hidden] { display: none; }
+.view-tools > * { pointer-events: auto; }
+.tool-row { display: flex; gap: 6px; }
+.tool-row button { height: 28px; min-width: 28px; padding: 0 7px; font-size: 12px; }
+.tool-row button[hidden] { display: none; }
+.tool-row > button.active { border-color: var(--accent); }
+.tool-group { display: flex; }
+.tool-group button { border-radius: 0; margin-left: -1px; }
+.tool-group button:first-child { border-radius: var(--radius) 0 0 var(--radius); margin-left: 0; }
+.tool-group button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.netview { width: clamp(190px, 18vw, 300px); background: rgb(25 28 33 / 0.92); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px; box-shadow: 0 8px 28px rgb(0 0 0 / 0.35); }
+.netview.collapsed { display: none; }
+.netview canvas { cursor: pointer; }
+.readout { position: absolute; left: 14px; bottom: 16px; pointer-events: none; font-size: 13px; font-weight: 600; background: rgb(25 28 33 / 0.9); border: 1px solid var(--line-2); border-radius: 6px; padding: 4px 10px; }
+.readout:empty { display: none; }
+
+/* ---- chapters and pacing in the playback bar */
+.move-now { min-height: 1.4em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.chapters { display: flex; gap: 4px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
+.chapters[hidden] { display: none; }
+.chapter { position: relative; flex: 1 0 auto; flex-direction: column; gap: 0; height: 38px; padding: 0 8px; font-size: 12px; line-height: 1.25; overflow: hidden; }
+.chapter small { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.chapter i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
+.chapter.current { border-color: var(--accent); }
+.finish { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 8px; }
+.finish[hidden] { display: none; }
+.finish button.active { background: var(--surface-2); color: var(--text); border-color: var(--accent); }

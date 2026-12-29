@@ -12,6 +12,8 @@ export interface PanelHandlers {
   /** Parse and play typed notation; throws on unknown moves. */
   playText(text: string): void;
   turn(move: Move): void;
+  /** Outline the layer(s) these grips would turn, or clear with null. */
+  preview(grips: number[] | null): void;
 }
 
 export interface Panel {
@@ -58,7 +60,10 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
     shapeSec.append(row);
   }
 
-  // Any N×N×N cube.
+  // Any N×N×N cube: a slider (finer at the small end), an exact number box and a few big presets.
+  const SLIDER_STEPS = 1000;
+  const toSlider = (n: number) => Math.round((Math.log(n / 2) / Math.log(MAX_CUBE_SIZE / 2)) * SLIDER_STEPS);
+  const fromSlider = (v: number) => Math.round(2 * (MAX_CUBE_SIZE / 2) ** (v / SLIDER_STEPS));
   const cubeInput = h('input', {
     type: 'number',
     min: '2',
@@ -69,12 +74,24 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
     id: 'cube-n',
     ariaLabel: 'Cube size',
   });
+  const cubeSlider = h('input', { type: 'range', min: '0', max: String(SLIDER_STEPS), value: String(toSlider(3)), id: 'cube-slider', ariaLabel: 'Cube size slider' });
+  const sizeInfo = h('div', { className: 'muted small', id: 'cube-info' });
+  const showSizeInfo = (n: number) => {
+    sizeInfo.textContent = `${n}×${n}×${n} · ${(6 * n * n).toLocaleString()} stickers`;
+  };
+  showSizeInfo(3);
+  cubeSlider.addEventListener('input', () => {
+    const n = fromSlider(Number(cubeSlider.value));
+    cubeInput.value = String(n);
+    showSizeInfo(n);
+  });
+  cubeSlider.addEventListener('change', () => tryPick(`cube-${fromSlider(Number(cubeSlider.value))}`));
   const cubeForm = h(
     'form',
     { className: 'custom-row', noValidate: true },
+    cubeSlider,
     cubeInput,
-    h('span', { className: 'muted small', id: 'cube-n-label' }, 'layers per side'),
-    h('button', { type: 'submit', id: 'build-cube', textContent: 'Build', className: 'push-right' }),
+    h('button', { type: 'submit', id: 'build-cube', textContent: 'Build' }),
   );
   cubeForm.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -85,7 +102,13 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
     }
     tryPick(`cube-${Number(v)}`);
   });
-  shapeSec.append(h('div', { className: 'group-label' }, `Any cube (2 to ${MAX_CUBE_SIZE})`), cubeForm);
+  const presets = h('div', { className: 'presets' });
+  for (const n of [10, 20, 33, 50, 100]) {
+    const b = h('button', { type: 'button', className: 'ghost small-btn', textContent: `${n}³` });
+    b.addEventListener('click', () => tryPick(`cube-${n}`));
+    presets.append(b);
+  }
+  shapeSec.append(h('div', { className: 'group-label' }, `Any cube, up to ${MAX_CUBE_SIZE}×${MAX_CUBE_SIZE}×${MAX_CUBE_SIZE}`), cubeForm, sizeInfo, presets);
 
   // Custom cuboid.
   const dimInputs = [0, 1, 2].map((i) =>
@@ -167,7 +190,29 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
 
   actSec.append(h('div', { className: 'group-label' }, 'Click to turn · Shift-click or right-click to reverse'));
   const layerInput = h('input', { type: 'number', min: '1', value: '1', step: '1', className: 'dim', id: 'layer', ariaLabel: 'Layer' });
-  const layerRow = h('label', { className: 'custom-row layer-row', hidden: true }, h('span', { className: 'muted small' }, 'Layer from the face'), layerInput);
+  const layerSlider = h('input', { type: 'range', min: '1', max: '1', value: '1', step: '1', id: 'layer-slider', ariaLabel: 'Layer slider' });
+  const layerRow = h(
+    'div',
+    { className: 'layer-row', hidden: true },
+    h('div', { className: 'custom-row' }, h('span', { className: 'muted small' }, 'Layer, counted in from the face'), h('span', { className: 'push-right' }), layerInput),
+    layerSlider,
+    h('div', { className: 'muted small' }, 'Point at a face button to see which layer it turns.'),
+  );
+  /** The face button last pointed at, so changing the layer number moves the outline. */
+  let previewFace: (() => number | undefined) | null = null;
+  const showPreview = () => {
+    const g = previewFace?.();
+    handlers.preview(g === undefined ? null : [g]);
+  };
+  layerSlider.addEventListener('input', () => {
+    layerInput.value = layerSlider.value;
+    showPreview();
+  });
+  layerInput.addEventListener('input', () => {
+    layerSlider.value = layerInput.value;
+    showPreview();
+  });
+  for (const el of [layerSlider, layerInput]) el.addEventListener('blur', () => handlers.preview(null));
   const gripGrid = h('div', { className: 'grips', id: 'grip-buttons' });
   actSec.append(layerRow, gripGrid);
 
@@ -175,7 +220,8 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
   help.innerHTML = `<summary>Mouse and keyboard</summary>
     <ul>
       <li><b>Drag a sticker</b> to turn that layer.</li>
-      <li><b>Drag the background</b> to look around; scroll to zoom.</li>
+      <li><b>Drag the background</b> (or right-drag, or Alt-drag anywhere) to look around; scroll to zoom.</li>
+      <li>On cubes and cuboids, the buttons above the view look straight at one face, and <b>Map</b> shows all six flat.</li>
       <li>A face letter (<kbd>R</kbd> <kbd>U</kbd> <kbd>F</kbd> <kbd>L</kbd> <kbd>D</kbd> <kbd>B</kbd>…) turns it clockwise; hold <kbd>Shift</kbd> for counter-clockwise.</li>
       <li>Press a <b>digit first</b> for an inner layer: <kbd>2</kbd> then <kbd>R</kbd> turns 2R.</li>
       <li>After solving: <kbd>Space</kbd> play or pause, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>Home</kbd> <kbd>End</kbd> jump.</li>
@@ -196,6 +242,15 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
       const order = puzzle.grips[gi].order;
       handlers.turn({ grip: gi, amount: reverse ? (order === 2 ? 1 : order - 1) : 1 });
     };
+    const enter = () => {
+      if (layerRow.hidden) return;
+      previewFace = gripFor;
+      showPreview();
+    };
+    b.addEventListener('pointerenter', enter);
+    b.addEventListener('focus', enter);
+    b.addEventListener('pointerleave', () => handlers.preview(null));
+    b.addEventListener('blur', () => handlers.preview(null));
     b.addEventListener('click', (e) => go(e.shiftKey));
     b.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -212,8 +267,13 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
       const dims = puzzle.def.dims;
       if (dims) {
         dims.forEach((d, i) => (dimInputs[i].value = String(d)));
-        if (dims[0] === dims[1] && dims[1] === dims[2]) cubeInput.value = String(dims[0]);
+        if (dims[0] === dims[1] && dims[1] === dims[2]) {
+          cubeInput.value = String(dims[0]);
+          cubeSlider.value = String(toSlider(dims[0]));
+          showSizeInfo(dims[0]);
+        }
       }
+      previewFace = null;
       gripGrid.replaceChildren();
       if (puzzle.grips.length <= MAX_GRIP_BUTTONS) {
         layerRow.hidden = true;
@@ -226,7 +286,9 @@ export function createPanel(root: HTMLElement, handlers: PanelHandlers): Panel {
         const faces = puzzle.grips.filter((g) => !/^\d/.test(g.name));
         const deepest = Math.max(1, ...puzzle.grips.map((g) => Number(/^(\d+)/.exec(g.name)?.[1] ?? 1)));
         layerInput.max = String(deepest);
+        layerSlider.max = String(deepest);
         if (Number(layerInput.value) > deepest) layerInput.value = '1';
+        layerSlider.value = layerInput.value;
         layerRow.hidden = false;
         for (const g of faces) {
           const isSlice = /^[MES]$/.test(g.name);

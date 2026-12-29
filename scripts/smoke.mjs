@@ -112,7 +112,7 @@ if (phases.includes('2.2')) {
 if (phases.includes('2.3')) {
   console.log('--- 2.3 turning and scrambling');
   await page.click('button.chip[data-spec="cube-3"]');
-  await page.locator('#viewport canvas').click({ position: { x: 5, y: 5 } }); // focus page, empty corner
+  await page.locator('#viewport > canvas').click({ position: { x: 5, y: 5 } }); // focus page, empty corner
   for (let i = 0; i < 6; i++) {
     await page.keyboard.press('r');
     await page.keyboard.press('u');

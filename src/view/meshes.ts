@@ -35,6 +35,8 @@ export interface PuzzleObject {
    * is turning, and hiding them otherwise keeps big puzzles fast.
    */
   showInner(on: boolean): void;
+  /** Outline these grips' layers on the surface; null or [] clears. Big puzzles only. */
+  highlightGrips?(grips: number[] | null): void;
   dispose(): void;
 }
 

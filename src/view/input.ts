@@ -8,6 +8,8 @@ export interface InputTarget {
   readonly puzzle: Puzzle;
   /** Request a turn (the app queues it on the animator). */
   turn(move: Move): void;
+  /** The sticker under the pointer (big puzzles only), or null when it leaves. */
+  hover?(position: number | null): void;
   /** False while input should be ignored (e.g. during solve playback). */
   readonly inputEnabled: boolean;
 }
@@ -132,7 +134,8 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
   } | null = null;
 
   function onDown(e: PointerEvent) {
-    if (e.button !== 0 || !target.inputEnabled || !view.current) return;
+    // Alt-drag (and right-drag) always looks around, even when zoomed in so far there is no background.
+    if (e.button !== 0 || e.altKey || !target.inputEnabled || !view.current) return;
     const r = canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(
       ((e.clientX - r.left) / r.width) * 2 - 1,
@@ -181,11 +184,28 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
       done: false,
     };
     view.controls.enabled = false;
+    setHover(null);
     canvas.setPointerCapture(e.pointerId);
     e.stopImmediatePropagation();
   }
 
+  let hovered: number | null = null;
+  function setHover(position: number | null) {
+    if (position === hovered) return;
+    hovered = position;
+    target.hover?.(position);
+  }
+  function onHover(e: PointerEvent) {
+    if (e.buttons || !view.current?.pick) return setHover(null);
+    const r = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, view.camera);
+    setHover(view.current.pick(raycaster.ray)?.position ?? null);
+  }
+  const onLeave = () => setHover(null);
+
   function onMove(e: PointerEvent) {
+    if (!drag) return onHover(e);
     if (!drag || drag.done || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
@@ -213,11 +233,13 @@ export function attachInput(view: Renderer, target: InputTarget): () => void {
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerup", onUp);
   canvas.addEventListener("pointercancel", onUp);
+  canvas.addEventListener("pointerleave", onLeave);
   return () => {
     window.removeEventListener("keydown", onKey);
     canvas.removeEventListener("pointerdown", onDown, { capture: true });
     canvas.removeEventListener("pointermove", onMove);
     canvas.removeEventListener("pointerup", onUp);
     canvas.removeEventListener("pointercancel", onUp);
+    canvas.removeEventListener("pointerleave", onLeave);
   };
 }

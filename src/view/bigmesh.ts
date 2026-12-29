@@ -14,6 +14,115 @@ export function useBigMesh(puzzle: Puzzle): boolean {
   return !!puzzle.def.dims && Math.max(...puzzle.def.dims) > BIG_MESH_ABOVE;
 }
 
+/** Most separate slabs the outline can show at once. */
+const MAX_BANDS = 12;
+
+export interface LayerBand {
+  axis: number;
+  /** Extent along the axis, in puzzle units from the centre. */
+  a: number;
+  b: number;
+}
+
+/** A grip's slab mapped onto its puzzle axis. */
+function gripBand(puzzle: Puzzle, grip: number): LayerBand {
+  const g = puzzle.grips[grip];
+  const axis = Math.abs(g.normal[0]) > 0.5 ? 0 : Math.abs(g.normal[1]) > 0.5 ? 1 : 2;
+  const h = puzzle.def.dims![axis] / 2;
+  let a = Math.max(-h, g.lo);
+  let b = Math.min(h, g.hi);
+  if (g.normal[axis] < 0) [a, b] = [-b, -a];
+  return { axis, a, b };
+}
+
+/** Slabs covered by these grips, with touching layers on one axis merged. */
+export function layerBands(puzzle: Puzzle, grips: number[]): LayerBand[] {
+  const sorted = grips.map((g) => gripBand(puzzle, g)).sort((x, y) => x.axis - y.axis || x.a - y.a);
+  const out: LayerBand[] = [];
+  for (const band of sorted) {
+    const last = out[out.length - 1];
+    if (last && last.axis === band.axis && band.a <= last.b + 1e-6) last.b = Math.max(last.b, band.b);
+    else out.push(band);
+  }
+  return out;
+}
+
+/**
+ * Sticker material: each instance is a full cell, and the shader draws the dark gap around it,
+ * anti-aliased and faded out once a cell is only a few pixels (which is what caused moiré with
+ * inset quads). It also draws the selected-layer outline, in puzzle coordinates, so the band
+ * follows a layer while it turns.
+ */
+function stickerMaterial(uniforms: Record<string, THREE.IUniform>): THREE.MeshStandardMaterial {
+  // Matte: with the lights next to the camera, a glossier face seen head-on turns pastel.
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
+  const gap = new THREE.Color(BODY_COLOR);
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms, { uGap: { value: gap } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+varying vec2 vCell;
+varying vec3 vBodyPos;
+varying vec3 vBodyNormal;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vCell = position.xy;
+vBodyPos = (instanceMatrix * vec4(transformed, 1.0)).xyz;
+vBodyNormal = mat3(instanceMatrix) * vec3(0.0, 0.0, 1.0);`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform vec3 uGap;
+uniform vec3 uHalf;
+uniform vec3 uBands[${MAX_BANDS}];
+uniform int uBandCount;
+uniform float uPixelRatio;
+varying vec2 vCell;
+varying vec3 vBodyPos;
+varying vec3 vBodyNormal;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec2 w = max(fwidth(vCell), vec2(1e-5));
+  vec2 edge = 0.5 - abs(vCell);
+  vec2 cover = clamp((0.06 - edge) / w + 0.5, 0.0, 1.0) * smoothstep(3.5, 9.0, 1.0 / w);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uGap, max(cover.x, cover.y));
+}`)
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+if (uBandCount > 0) {
+  vec3 fw = max(fwidth(vBodyPos), vec3(1e-5));
+  float line = 0.0, casing = 0.0, inside = 0.0;
+  for (int i = 0; i < ${MAX_BANDS}; i++) {
+    if (i >= uBandCount) break;
+    int ax = int(uBands[i].x + 0.5);
+    float a = uBands[i].y, b = uBands[i].z, h = uHalf[ax], x = vBodyPos[ax];
+    float d = 1e5; // distance to the outline, in device pixels
+    float within = step(a, x) * step(x, b);
+    if (abs(vBodyNormal[ax]) < 0.5) {
+      // Side face: a line on each boundary, outside the slab unless that is off the cube.
+      float px = fw[ax];
+      float da = a <= -h + 1e-3 ? x - a : a - x;
+      float db = b >= h - 1e-3 ? b - x : x - b;
+      if (da >= 0.0) d = min(d, da / px);
+      if (db >= 0.0) d = min(d, db / px);
+      inside = max(inside, within);
+    } else if ((vBodyNormal[ax] > 0.0 && b >= h - 1e-3) || (vBodyNormal[ax] < 0.0 && a <= -h + 1e-3)) {
+      // End face of an outer layer: outline its perimeter.
+      for (int k = 0; k < 3; k++) {
+        if (k == ax) continue;
+        d = min(d, (uHalf[k] - abs(vBodyPos[k])) / fw[k]);
+      }
+      inside = 1.0;
+    }
+    float core = 3.0 * uPixelRatio;
+    line = max(line, 1.0 - smoothstep(core - 0.5, core + 0.5, d));
+    casing = max(casing, 1.0 - smoothstep(core + 1.5 * uPixelRatio - 0.5, core + 1.5 * uPixelRatio + 0.5, d));
+  }
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), inside * 0.22);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.0), casing);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.16, 0.86), line);
+}`);
+  };
+  return mat;
+}
+
 export function buildBigCubeObject(puzzle: Puzzle): PuzzleObject {
   const [X, Y, Z] = puzzle.def.dims!;
   const half = new THREE.Vector3(X / 2, Y / 2, Z / 2);
@@ -21,9 +130,17 @@ export function buildBigCubeObject(puzzle: Puzzle): PuzzleObject {
   const root = new THREE.Group();
   const radius = half.length();
 
-  // Sticker quad, slightly inset; built in the XY plane facing +Z.
-  const quad = new THREE.PlaneGeometry(0.88, 0.88);
-  const stickerMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0 });
+  // One quad per cell, built in the XY plane facing +Z (a hair oversized so neighbours never
+  // leave cracks); the material draws the gaps.
+  const quad = new THREE.PlaneGeometry(1.002, 1.002);
+  const bands = Array.from({ length: MAX_BANDS }, () => new THREE.Vector3());
+  const uniforms = {
+    uHalf: { value: half.clone() },
+    uBands: { value: bands },
+    uBandCount: { value: 0 },
+    uPixelRatio: { value: Math.min(globalThis.devicePixelRatio || 1, 2) },
+  };
+  const stickerMat = stickerMaterial(uniforms);
   const stat = new THREE.InstancedMesh(quad, stickerMat, n);
   const lift = 0.004 * Math.max(1, radius / 10);
   const matrices = new Float32Array(n * 16);
@@ -133,6 +250,11 @@ export function buildBigCubeObject(puzzle: Puzzle): PuzzleObject {
       return best;
     },
     showInner() {},
+    highlightGrips(grips) {
+      const list = grips?.length ? layerBands(puzzle, grips).slice(0, MAX_BANDS) : [];
+      list.forEach((l, i) => bands[i].set(l.axis, l.a, l.b));
+      uniforms.uBandCount.value = list.length;
+    },
     beginTurn(grip) {
       if (turningGrip >= 0) obj.endTurn!();
       turningGrip = grip;
@@ -150,13 +272,8 @@ export function buildBigCubeObject(puzzle: Puzzle): PuzzleObject {
       if (moving.instanceColor) moving.instanceColor.needsUpdate = true;
       stat.instanceMatrix.needsUpdate = true;
       // Split the body along the grip axis into [−h, lo], [lo, hi], [hi, h].
-      const axis = Math.abs(g.normal[0]) > 0.5 ? 0 : Math.abs(g.normal[1]) > 0.5 ? 1 : 2;
+      const { axis, a, b } = gripBand(puzzle, grip);
       const h = half.getComponent(axis);
-      const sign = g.normal[axis] > 0 ? 1 : -1;
-      // Grip interval along its normal, mapped onto the axis.
-      let a = Math.max(-h, g.lo);
-      let b = Math.min(h, g.hi);
-      if (sign < 0) [a, b] = [-b, -a];
       setSlab(slabs[0], axis, -h, a);
       setSlab(slabs[1], axis, a, b);
       setSlab(slabs[2], axis, b, h);

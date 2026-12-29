@@ -36,6 +36,17 @@ export interface SolvePanel {
   setStale(text: string): void;
 }
 
+/** Above this many moves the bar offers "finish in" presets and a time-left readout. */
+const LONG_SOLUTION = 2000;
+/** Animation time of one turn at speed 1 (Animator's base), in seconds. */
+const TURN_SECONDS = 0.22;
+
+function fmtDuration(s: number): string {
+  if (s < 90) return `${Math.max(1, Math.round(s))} s`;
+  if (s < 5400) return `${Math.round(s / 60)} min`;
+  return `${(s / 3600).toFixed(1)} h`;
+}
+
 const DEFAULT_SPEED_INDEX = SPEEDS.indexOf(1);
 /** Solutions up to this long list every move; longer ones show a window of WINDOW moves around the position. */
 const EAGER_MOVES = 3000;
@@ -46,6 +57,19 @@ function fmtMs(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)} ms`;
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`;
   return `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`;
+}
+
+const FACE_WORDS: Record<string, string> = { R: 'right', L: 'left', U: 'top', D: 'bottom', F: 'front', B: 'back' };
+
+/** "25L — layer 25 from the left, clockwise" for cubes and cuboids; just the notation otherwise. */
+export function describeMove(puzzle: Puzzle, move: Move): string {
+  const text = formatMove(puzzle, move);
+  const g = puzzle.grips[move.grip];
+  const m = /^(\d*)([RLUDFB])$/.exec(g.name);
+  if (!puzzle.def.dims || !m) return text;
+  const layer = m[1] ? `layer ${m[1]} from the ${FACE_WORDS[m[2]]}` : `${FACE_WORDS[m[2]]} face`;
+  const turn = move.amount * 2 === g.order ? 'half turn' : move.amount * 2 < g.order ? 'clockwise' : 'counter-clockwise';
+  return `${text} · ${layer}, ${turn}`;
 }
 
 export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
@@ -176,11 +200,53 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
   const counter = h('div', { className: 'counter', id: 'pb-counter' });
   const scrub = h('input', { type: 'range', min: '0', max: '0', step: '1', value: '0', id: 'pb-scrub', ariaLabel: 'Playback position' });
   scrub.addEventListener('input', () => handlers.seek(Number(scrub.value)));
+  // Stages as clickable chapters, and (for long solutions) "watch the whole thing in …" presets.
+  const chapters = h('div', { className: 'chapters', id: 'chapters' });
+  let chapterEls: { el: HTMLElement; start: number; end: number }[] = [];
+  const moveNow = h('div', { className: 'move-now muted small', id: 'move-now' });
+  const finish = h('div', { className: 'finish', hidden: true }, h('span', { className: 'muted small' }, 'Watch it all in'));
+  const finishBtns: HTMLButtonElement[] = [];
+  for (const [secs, label] of [
+    [600, '10 min'],
+    [180, '3 min'],
+    [60, '1 min'],
+    [30, '30 s'],
+  ] as [number, string][]) {
+    const b = h('button', { type: 'button', className: 'ghost small-btn', textContent: label });
+    b.addEventListener('click', () => {
+      speed = Math.max(0.25, (total * TURN_SECONDS) / secs);
+      speedOut.textContent = `${Math.round(speed)}×`;
+      let nearest = 0;
+      SPEEDS.forEach((s, i) => Number.isFinite(s) && Math.abs(s - speed) < Math.abs(SPEEDS[nearest] - speed) && (nearest = i));
+      speedInput.value = String(nearest);
+      handlers.setSpeed(speed);
+      finishBtns.forEach((o) => o.classList.toggle('active', o === b));
+      if (!playingNow) handlers.togglePlay();
+    });
+    finishBtns.push(b);
+    finish.append(b);
+  }
+  speedInput.addEventListener('input', () => finishBtns.forEach((o) => o.classList.remove('active')));
+  /** Where and when the current run of playback started, to measure the real rate. */
+  let rateFrom: { index: number; t: number; speed: number } | null = null;
+  function timeLeft(index: number): string {
+    if (total <= LONG_SOLUTION || index >= total || !Number.isFinite(speed)) return '';
+    const now = performance.now();
+    if (!playingNow) rateFrom = null;
+    else if (!rateFrom || rateFrom.speed !== speed || index < rateFrom.index) rateFrom = { index, t: now, speed };
+    let rate = speed / TURN_SECONDS;
+    if (rateFrom && now - rateFrom.t > 1500) rate = Math.max(0.1, ((index - rateFrom.index) * 1000) / (now - rateFrom.t));
+    return ` · ${fmtDuration((total - index) / rate)} ${playingNow ? 'left' : 'to watch'}`;
+  }
+
   const bar = h(
     'div',
     { className: 'playbar', id: 'playbar', hidden: true },
     h('div', { className: 'playbar-top' }, stageNow, counter),
+    moveNow,
+    chapters,
     scrub,
+    finish,
     h('div', { className: 'transport' }, startBtn, backBtn, playBtn, fwdBtn, endBtn),
   );
 
@@ -301,6 +367,9 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
       bar.hidden = false;
       total = r.moves.length;
       scrub.max = String(total);
+      rateFrom = null;
+      finish.hidden = total <= LONG_SOLUTION;
+      finishBtns.forEach((o) => o.classList.remove('active'));
       const method = r.mode === 'human' ? 'Human method' : 'Fewest moves';
       const stat = (value: string, label: string) => h('div', { className: 'stat' }, h('b', {}, value), h('span', {}, label));
       stats.replaceChildren(
@@ -321,6 +390,13 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
       noteBox.hidden = !r.note;
       const nonEmpty = r.stages.filter((st) => st.end > st.start);
       stages = nonEmpty.length ? nonEmpty : [{ label: 'Solution', start: 0, end: total }];
+      chapterEls = stages.map((st) => {
+        const b = h('button', { type: 'button', className: 'chapter', title: `Jump to the start of ${st.label}` }, h('span', {}, st.label), h('small', {}, (st.end - st.start).toLocaleString()), h('i', {}));
+        b.addEventListener('click', () => handlers.seek(st.start));
+        return { el: b, start: st.start, end: st.end };
+      });
+      chapters.replaceChildren(...chapterEls.map((c) => c.el));
+      chapters.hidden = chapterEls.length < 2;
       if (total === 0) {
         winNav.hidden = true;
         list.append(h('div', { className: 'muted small' }, 'Already solved.'));
@@ -334,7 +410,14 @@ export function createSolvePanel(handlers: SolvePanelHandlers): SolvePanel {
       bar.classList.toggle('playing', playingNow);
       startBtn.disabled = backBtn.disabled = index === 0;
       fwdBtn.disabled = endBtn.disabled = index >= total;
-      counter.textContent = `Move ${index.toLocaleString()} of ${total.toLocaleString()}`;
+      counter.textContent = `Move ${index.toLocaleString()} of ${total.toLocaleString()}${timeLeft(index)}`;
+      const next = current && index < total ? current.result.moves[index] : null;
+      moveNow.textContent = next && current ? `Next: ${describeMove(current.puzzle, next)}` : '';
+      for (const c of chapterEls) {
+        const done = Math.max(0, Math.min(1, (index - c.start) / (c.end - c.start)));
+        c.el.classList.toggle('current', index >= c.start && index < c.end);
+        (c.el.lastChild as HTMLElement).style.width = `${done * 100}%`;
+      }
       scrub.value = String(index);
       scrub.style.setProperty('--pct', `${total ? (index / total) * 100 : 0}%`);
       stageNow.textContent = index >= total ? (total ? 'Solved!' : '') : (stageLabel ?? '');

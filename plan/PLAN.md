@@ -25,7 +25,7 @@ A browser app where you pick a twisty puzzle (2×2 up to big NxN cubes, any cubo
 | 4 | Fewest-moves toggle gives much shorter solutions | AUTONOMOUS | 1, 3 | 4 |
 | 5 | Press Solve and watch it solve live, with speed, pause, step and stage labels | HUMAN-INTERRUPTED (5.4) | 2, 3, 4 | 4 |
 | 6 | Polished, documented, pushed to GitHub, easy to run | HUMAN-INTERRUPTED (6.3) | 5 | 3 |
-| 7 | Cubes up to 100×100×100: build, render, turn, solve, play back | HUMAN-INTERRUPTED (7.5) | 1–6 | 5 |
+| 7 | Cubes up to 100×100×100: build, render, turn, solve, play back | HUMAN-INTERRUPTED (7.5) | 1–6 | 6 |
 
 ## Status board
 
@@ -63,6 +63,7 @@ Tokens: `[ ]` not started · `[~]` in progress · `[x]` done · `[!]` blocked
 | 7.3 | [x] | big-cube solver: 100³ in ~1 s, ~180k moves, verified |
 | 7.4 | [x] | 180k-move playback: seek 22 ms, 1000× speed |
 | 7.5 | [x] | checked on Nik's Mac: 60 fps, 100³ solve 0.4 s, 1000× smooth |
+| 7.6 | [x] | big-cube UI: face views, zoom, flat map, layer outline, chapters; smoke all ok, see stage7.md |
 
 **Current phase:** none, all stages done
 **Waiting on human:** none

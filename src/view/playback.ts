@@ -164,12 +164,11 @@ export class Playback {
         if (forward) {
           // At high speed several turns fit in one frame: keep a window of turns queued so speed
           // isn't capped by the frame rate.
-          const ahead = this._playing ? this.batchSize() : 1;
           const inflight: Promise<boolean>[] = [];
           let next = this._index;
           ok = true;
           while (gen === this.generation && this._index < this.target) {
-            while (inflight.length < ahead && next < this.target) inflight.push(this.driver.animate(this.moves[next++]));
+            while (inflight.length < (this._playing ? this.batchSize() : 1) && next < this.target) inflight.push(this.driver.animate(this.moves[next++]));
             if (!(await inflight.shift()!) || gen !== this.generation) {
               ok = false;
               break;

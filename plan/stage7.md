@@ -27,3 +27,8 @@
 ## Phase 7.5 — Hands-on check on Nik's Mac `[x]`
 - Test: Remote Control on Nik's Mac, run the app, 100³ scramble/solve/scrub, plus 12×12 live playback.
 - Evidence (2026-12-19, Remote Control on Nik's Mac, Chrome with Metal GPU, commit 694b86c): npm test 192/192, build ok; 100³ appears in ~0.4 s, orbit and turns at 60 fps, solve 402 ms (1.15 s to shown), 180,296 moves, scrub ~30 ms, ends solved; 1000× playback 60 fps at ~4,500 moves/s; 12×12 solve 3 ms, 1× turns look right. Cosmetic: faint moiré on 100³ faces.
+
+## Phase 7.6 — A UI that works at 100 per side `[x]`
+- Test: `npm test`, `node scripts/smoke.mjs`, headless checks on cube-100 (screenshots near and far).
+- Criteria: [x] no moiré on solved faces · [x] size slider, presets and exact number · [x] chosen or hovered layer outlined on the cube and the map · [x] head-on face views and close zoom · [x] flat map of all six faces · [x] long solves have stage chapters, plain-words next move, time left and "watch it all in 10 min … 30 s" · [x] speed changes apply during playback.
+- Evidence: 211/211 unit tests; smoke all ok; cube-100 drag turns one 400-sticker slice with mesh matching state. Not yet checked on a real GPU.

@@ -20,6 +20,8 @@ import { attachInput } from './view/input';
 import { createRenderer } from './view/renderer';
 import { createPanel } from './ui/panel';
 import { createSolvePanel } from './ui/solvePanel';
+import { createViewTools } from './ui/viewTools';
+import { createNetView } from './view/netview';
 import { Playback, type PlaybackDriver } from './view/playback';
 import { SolverClient, type SolveJob } from './solver/client';
 import type { SolveMode } from './solver/types';
@@ -45,9 +47,33 @@ const panel = createPanel(root, {
   reset: doReset,
   playText: (text) => userTurns(parseMoves(app.puzzle, text)),
   turn: (m) => userTurns([m]),
+  preview: (grips) => highlight(grips),
 });
 root.appendChild(viewport);
 const view = createRenderer(viewport);
+const net = createNetView({ onFaceClick: (face) => view.setView(face) });
+const viewTools = createViewTools(view, net.el);
+
+/** Outline layer(s) on the cube and on the flat map. */
+function highlight(grips: number[] | null) {
+  view.current?.highlightGrips?.(grips);
+  net.markLayers(grips);
+}
+
+/** Pointing at a sticker shows the two layers a drag from it would turn, and their names. */
+function hoverSticker(position: number | null) {
+  if (position === null || !app.inputEnabled) {
+    highlight(null);
+    viewTools.setReadout('');
+    return;
+  }
+  const normal = app.puzzle.stickers[position].normal;
+  const grips = app.puzzle.grips.filter(
+    (g) => Math.abs(g.normal[0] * normal[0] + g.normal[1] * normal[1] + g.normal[2] * normal[2]) < 0.5 && g.src.includes(position),
+  );
+  highlight(grips.map((g) => g.index));
+  viewTools.setReadout(grips.length ? `Drag to turn ${grips.map((g) => g.name).join(' or ')}` : '');
+}
 view.onFrame((now) => animator.tick(now));
 
 let commits = 0;
@@ -136,7 +162,7 @@ const solveAside = document.createElement('aside');
 solveAside.className = 'panel panel-right';
 solveAside.append(Object.assign(document.createElement('h2'), { textContent: 'Solve' }), solvePanel.el);
 root.appendChild(solveAside);
-viewport.append(panel.hud, solvePanel.bar);
+viewport.append(panel.hud, viewTools.el, viewTools.readout, solvePanel.bar);
 
 function cancelSolve() {
   solveJob?.cancel();
@@ -199,6 +225,7 @@ async function startSolve(mode: SolveMode) {
 }
 
 function refreshStatus() {
+  net.update(app.state);
   const solved = isSolved(app.puzzle, app.state);
   if (playback && !solved) {
     panel.setStatus(`Showing the solution · move ${playback.index} of ${playback.moves.length}`, false);
@@ -220,6 +247,7 @@ function setShape(spec: string) {
   viewport.dataset.stickers = String(puzzle.stickers.length);
   viewport.dataset.spec = puzzle.def.id;
   panel.setPuzzle(puzzle.def.id, puzzle);
+  viewTools.setPuzzle(puzzle, net.setPuzzle(puzzle));
   refreshStatus();
 }
 
@@ -231,7 +259,9 @@ function doScramble() {
   app.state = s;
   app.moveCount = 0;
   view.current!.setColors(s);
-  panel.setScrambleText(`Scramble: ${formatMoves(app.puzzle, moves)}`);
+  panel.setScrambleText(
+    moves.length > 60 ? `Scrambled with ${moves.length.toLocaleString()} random turns` : `Scramble: ${formatMoves(app.puzzle, moves)}`,
+  );
   refreshStatus();
 }
 
@@ -253,6 +283,7 @@ attachInput(view, {
     return app.inputEnabled;
   },
   turn: (m) => userTurns([m]),
+  hover: hoverSticker,
 });
 
 setShape(app.spec);
